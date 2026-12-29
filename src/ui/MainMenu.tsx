@@ -1,3 +1,4 @@
+import { FIGHTER_CATALOG } from '../characters/fighterCatalog';
 import { useGameStore } from '../store/useGameStore';
 import { useShowcaseStore, type ShowcaseAction } from '../store/useShowcaseStore';
 import { BotSelection } from './BotSelection';
@@ -47,10 +48,8 @@ export function MainMenu() {
     { id: 'knockout', label: '👻 KO + Ghost' },
   ];
 
-  const fighterName =
-    selectedFighterId === 'granny' ? 'Granny Noodle' : 'Tiny Tank';
-  const fighterRole =
-    selectedFighterId === 'granny' ? 'Elastic Slap' : 'Earthquake';
+  const fighterName = FIGHTER_CATALOG[selectedFighterId].name;
+  const fighterRole = FIGHTER_CATALOG[selectedFighterId].tagline;
 
   return (
     <div className="sa-hud-layer">

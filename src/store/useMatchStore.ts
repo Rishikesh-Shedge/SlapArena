@@ -8,7 +8,8 @@ import {
   type SlapEvaluation,
   WIN_COIN_REWARD,
 } from '../gameplay/powerMeterConfig';
-import { type BotDifficulty, type FighterId, useGameStore } from './useGameStore';
+import { FIGHTER_CATALOG, type FighterId } from '../characters/fighterCatalog';
+import { type BotDifficulty, useGameStore } from './useGameStore';
 
 export type MatchPhase = 'power' | 'animating' | 'knockout' | 'gameover';
 export type MatchMode = 'bot' | 'local';
@@ -73,8 +74,10 @@ interface MatchStoreState {
 }
 
 const FIGHTER_NAMES: Record<FighterId, string> = {
-  granny: 'Granny Noodle',
-  tank: 'Tiny Tank',
+  aj: FIGHTER_CATALOG.aj.name,
+  ch03: FIGHTER_CATALOG.ch03.name,
+  ch43: FIGHTER_CATALOG.ch43.name,
+  ty: FIGHTER_CATALOG.ty.name,
 };
 
 function getReactionTier(damage: number): ReactionTier {
@@ -102,8 +105,8 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
   currentTurn: 1,
   lastMove: null,
   fighters: {
-    1: { id: 'granny', name: 'Granny Noodle', hp: 100, maxHp: 100 },
-    2: { id: 'tank', name: 'Tiny Tank', hp: 100, maxHp: 100 },
+    1: { id: 'aj', name: FIGHTER_CATALOG.aj.name, hp: 100, maxHp: 100 },
+    2: { id: 'ch43', name: FIGHTER_CATALOG.ch43.name, hp: 100, maxHp: 100 },
   },
   activeSlap: null,
   feedbackBanner: null,
@@ -114,7 +117,7 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
 
   startMatch: (player1Fighter, mode, botDifficulty) => {
     const player2Fighter: FighterId =
-      player1Fighter === 'granny' ? 'tank' : 'granny';
+      player1Fighter === 'ch43' ? 'aj' : 'ch43';
     const username = useGameStore.getState().player.username;
 
     set({

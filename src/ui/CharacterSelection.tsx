@@ -1,40 +1,9 @@
 import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { GrannyNoodle } from '../characters/GrannyNoodle';
-import { TinyTank } from '../characters/TinyTank';
-import { useGameStore, type FighterId } from '../store/useGameStore';
+import { FIGHTER_LIST, type FighterId } from '../characters/fighterCatalog';
+import { MixamoFighter } from '../characters/MixamoFighter';
+import { useGameStore } from '../store/useGameStore';
 import { GameButton } from './GameButton';
-
-interface FighterCardInfo {
-  id: FighterId;
-  name: string;
-  tagline: string;
-  personality: string;
-}
-
-const UNLOCKED_FIGHTERS: FighterCardInfo[] = [
-  {
-    id: 'granny',
-    name: 'Granny Noodle',
-    tagline: 'Elastic Slap',
-    personality:
-      'Sweet grandma with golden glasses and an elastic noodle arm that loops twice across the arena.',
-  },
-  {
-    id: 'tank',
-    name: 'Tiny Tank',
-    tagline: 'Earthquake',
-    personality:
-      'Massive red powerhouse with a hilariously tiny head. Leaps and ground-pounds before a thunderous slap.',
-  },
-];
-
-const UPCOMING_FIGHTERS = [
-  { name: 'Professor Pip', signature: 'Rocket Science' },
-  { name: 'Melon Max', signature: 'Tornado Head' },
-  { name: 'Lefty Lou', signature: 'Helicopter' },
-  { name: 'Ninja Nani', signature: 'Shadow Flip' },
-];
 
 function FighterPreviewCanvas({ fighterId }: { fighterId: FighterId }) {
   return (
@@ -52,11 +21,11 @@ function FighterPreviewCanvas({ fighterId }: { fighterId: FighterId }) {
         <ambientLight intensity={1.0} />
         <directionalLight position={[2, 4, 4]} intensity={1.5} />
         <Suspense fallback={null}>
-          {fighterId === 'granny' ? (
-            <GrannyNoodle position={[0, -0.1, 0]} rotation={[0, 0.25, 0]} />
-          ) : (
-            <TinyTank position={[0, -0.1, 0]} rotation={[0, -0.25, 0]} />
-          )}
+          <MixamoFighter
+            fighterId={fighterId}
+            position={[0, -0.1, 0]}
+            rotation={[0, 0.25, 0]}
+          />
         </Suspense>
       </Canvas>
     </div>
@@ -64,8 +33,7 @@ function FighterPreviewCanvas({ fighterId }: { fighterId: FighterId }) {
 }
 
 /**
- * Character selection screen featuring Granny Noodle and Tiny Tank in 3D,
- * plus locked slots for the remaining four fighters.
+ * Character selection screen featuring all 4 uploaded Mixamo fighters in 3D.
  */
 export function CharacterSelection() {
   const selectedFighterId = useGameStore((s) => s.selectedFighterId);
@@ -78,12 +46,12 @@ export function CharacterSelection() {
           Select Your Fighter
         </h2>
         <p className="sa-card-sub">
-          Milestone 1: Granny Noodle vs Tiny Tank.
+          Choose from your 4 Mixamo human fighters.
         </p>
       </div>
 
       <div className="sa-grid-2">
-        {UNLOCKED_FIGHTERS.map((fighter) => {
+        {FIGHTER_LIST.map((fighter) => {
           const isSelected = selectedFighterId === fighter.id;
           return (
             <div
@@ -113,20 +81,6 @@ export function CharacterSelection() {
             </div>
           );
         })}
-      </div>
-
-      <div className="sa-grid-2">
-        {UPCOMING_FIGHTERS.map((locked) => (
-          <div key={locked.name} className="sa-item-card" style={{ opacity: 0.72 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ fontSize: 15 }}>🔒 {locked.name}</strong>
-              <span style={{ fontSize: 11, color: '#facc15', fontWeight: 800 }}>
-                NEXT MILESTONE
-              </span>
-            </div>
-            <p className="sa-card-sub">Signature Slap: {locked.signature}</p>
-          </div>
-        ))}
       </div>
     </div>
   );

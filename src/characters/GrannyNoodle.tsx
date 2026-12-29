@@ -1,17 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import {
-  CanvasTexture,
-  CatmullRomCurve3,
-  LatheGeometry,
-  SRGBColorSpace,
-  TubeGeometry,
-  Vector2,
-  Vector3,
-} from 'three';
-import type { Group, Mesh } from 'three';
-import type { MoveType } from '../gameplay/powerMeterConfig';
-import { CartoonFace, type CartoonMood } from './CartoonFace';
+import { useGLTF } from '@react-three/drei';
+import * as THREE from 'three';
+import type { MoveType } from '../animations/SignatureMoves';
+import type { CartoonMood } from './CartoonFace';
+import { HUMAN_MODELS } from './rig/assetManifest';
+import { CharacterRig } from './rig/CharacterRig';
+import { CLIP_LIBRARY } from './rig/clipLibrary';
+import type { CharacterRigAPI } from './rig/useCharacterRig';
 
 export type GrannyAnimState =
   | 'idle'
@@ -36,443 +32,551 @@ interface GrannyNoodleProps {
   facingDir?: 1 | -1;
 }
 
+const RIG_SCALE = 0.85;
+const HIDDEN_BONE_REGIONS = new Set([
+  'mixamorigHips',
+  'mixamorigSpine',
+  'mixamorigSpine1',
+  'mixamorigSpine2',
+  'mixamorigLeftArm',
+  'mixamorigLeftForeArm',
+]);
+
+function normalizeBoneKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function createPolkaDotDressTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d')!;
+
+  g.fillStyle = '#F2A7C3';
+  g.fillRect(0, 0, size, size);
+
+  // Dots ~6% of skirt width, offset rows
+  const dotRadius = size * 0.03;
+  const stepX = size / 6;
+  const stepY = size / 6;
+  g.fillStyle = '#ffffff';
+  for (let row = 0; row < 7; row++) {
+    const y = row * stepY + stepY * 0.5;
+    const xOffset = row % 2 === 1 ? stepX * 0.5 : 0;
+    for (let col = -1; col < 7; col++) {
+      const x = col * stepX + xOffset;
+      g.beginPath();
+      g.arc(x, y, dotRadius, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1.5);
+  return tex;
+}
+
+function createDressGeometry(): THREE.LatheGeometry {
+  // Profile from mid-calf (-0.52m relative to Hips) up to shoulders (+0.38m)
+  const pts = [
+    new THREE.Vector2(0.36, -0.52),
+    new THREE.Vector2(0.33, -0.34),
+    new THREE.Vector2(0.27, -0.14),
+    new THREE.Vector2(0.22, 0.04),
+    new THREE.Vector2(0.19, 0.2),
+    new THREE.Vector2(0.21, 0.34),
+    new THREE.Vector2(0.13, 0.4),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 32);
+
+  // Subtle fabric fold / noise displacement so it is not a rigid cone
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const angle = Math.atan2(z, x);
+    const hemFactor = THREE.MathUtils.clamp((0.38 - y) / 0.9, 0, 1);
+    const ripple =
+      Math.sin(angle * 7 + y * 5) * 0.014 * hemFactor +
+      Math.cos(angle * 11 - y * 3) * 0.007 * hemFactor;
+    const r = Math.hypot(x, z);
+    if (r > 0.01) {
+      const scale = (r + ripple) / r;
+      pos.setX(i, x * scale);
+      pos.setZ(i, z * scale);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function hideMeshTrianglesByBones(
+  skinnedMesh: THREE.SkinnedMesh,
+  hiddenNormNames: Set<string>,
+): string[] {
+  const geo = skinnedMesh.geometry.clone();
+  const index = geo.getIndex();
+  const skinIndex = geo.getAttribute('skinIndex');
+  const skinWeight = geo.getAttribute('skinWeight');
+  const bones = skinnedMesh.skeleton.bones;
+
+  if (!index || !skinIndex || !skinWeight) return [];
+
+  const hiddenIndices = new Set<number>();
+  const hiddenMatchedNames: string[] = [];
+  bones.forEach((b, idx) => {
+    if (hiddenNormNames.has(normalizeBoneKey(b.name))) {
+      hiddenIndices.add(idx);
+      hiddenMatchedNames.push(b.name);
+    }
+  });
+
+  const isVertexHidden = (vIdx: number): boolean => {
+    let hiddenWeight = 0;
+    for (let k = 0; k < 4; k++) {
+      const bIdx =
+        k === 0
+          ? skinIndex.getX(vIdx)
+          : k === 1
+            ? skinIndex.getY(vIdx)
+            : k === 2
+              ? skinIndex.getZ(vIdx)
+              : skinIndex.getW(vIdx);
+      const w =
+        k === 0
+          ? skinWeight.getX(vIdx)
+          : k === 1
+            ? skinWeight.getY(vIdx)
+            : k === 2
+              ? skinWeight.getZ(vIdx)
+              : skinWeight.getW(vIdx);
+      if (hiddenIndices.has(bIdx)) {
+        hiddenWeight += w;
+      }
+    }
+    return hiddenWeight > 0.45;
+  };
+
+  const kept: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i);
+    const b = index.getX(i + 1);
+    const c = index.getX(i + 2);
+    if (!isVertexHidden(a) && !isVertexHidden(b) && !isVertexHidden(c)) {
+      kept.push(a, b, c);
+    }
+  }
+
+  geo.setIndex(kept);
+  skinnedMesh.geometry = geo;
+  return hiddenMatchedNames;
+}
+
+function createTaperedTubeGeometry(
+  curve: THREE.CatmullRomCurve3,
+  tubularSegments: number,
+  radialSegments: number,
+  rStart: number,
+  rEnd: number,
+): THREE.TubeGeometry {
+  const geo = new THREE.TubeGeometry(curve, tubularSegments, 1, radialSegments, false);
+  const pos = geo.attributes.position;
+  const center = new THREE.Vector3();
+  const offset = new THREE.Vector3();
+  const ringStride = radialSegments + 1;
+
+  for (let i = 0; i <= tubularSegments; i++) {
+    const u = i / tubularSegments;
+    const radius = THREE.MathUtils.lerp(rStart, rEnd, u);
+    curve.getPointAt(u, center);
+    for (let j = 0; j < ringStride; j++) {
+      const idx = i * ringStride + j;
+      offset.fromBufferAttribute(pos, idx).sub(center).multiplyScalar(radius);
+      pos.setXYZ(idx, center.x + offset.x, center.y + offset.y, center.z + offset.z);
+    }
+  }
+
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function selectClipForState(
+  animState: GrannyAnimState,
+  moveType: MoveType,
+): { clip: string; loop: boolean; clamp: boolean; timeScale: number } {
+  switch (animState) {
+    case 'idle':
+      return { clip: 'SambaDance', loop: true, clamp: false, timeScale: 0.45 };
+    case 'attackMove':
+      if (moveType === 'smoothDancer') {
+        return { clip: 'SambaDance', loop: true, clamp: false, timeScale: 1.5 };
+      }
+      if (moveType === 'dragonSneeze') {
+        return { clip: 'kick', loop: false, clamp: true, timeScale: 1.2 };
+      }
+      return {
+        clip: moveType === 'spaceMeteor' ? 'slapHeavy' : 'slap',
+        loop: false,
+        clamp: true,
+        timeScale: 1.25,
+      };
+    case 'hitLight':
+    case 'hitMedium':
+      return { clip: 'stagger', loop: false, clamp: true, timeScale: 1.2 };
+    case 'hitHeavy':
+    case 'hitPancake':
+    case 'hitToing':
+      return { clip: 'hitHeavy', loop: false, clamp: true, timeScale: 1.1 };
+    case 'koFall':
+      return { clip: 'hitHeavy', loop: false, clamp: true, timeScale: 1.0 };
+    case 'koDown':
+      return { clip: 'ko', loop: true, clamp: false, timeScale: 0.8 };
+    case 'victory':
+      return { clip: 'victory', loop: true, clamp: false, timeScale: 1.0 };
+  }
+}
+
 /**
- * Granny Noodle: Pink polka-dot A-line dress, lavender hair bun, golden round glasses,
- * buck-tooth smile, and an elastic noodle arm with guaranteed-visible wrist/hand.
+ * Granny Noodle rebuilt on the realistic Michelle rig:
+ * 1.45m grandma proportions, pink polka-dot dress, lavender-white hair cap + bun,
+ * gold round glasses, protruding buck teeth, CartoonMood expression overlay,
+ * and a dynamic CatmullRomCurve3 tapered elastic noodle left arm.
  */
 export function GrannyNoodle({
   position = [0, 0, 0],
   rotation = [0, 0, 0],
   mood = 'cocky',
   animState = 'idle',
-  animProgress = 0,
   moveType = 'spaceMeteor',
-  powerScale = 1,
   facingDir = 1,
 }: GrannyNoodleProps) {
-  const pelvisRef = useRef<Group>(null);
-  const torsoRef = useRef<Group>(null);
-  const headRef = useRef<Group>(null);
-  const backArmRef = useRef<Group>(null);
-  const leftLegRef = useRef<Group>(null);
-  const rightLegRef = useRef<Group>(null);
-  const noodleMeshRef = useRef<Mesh>(null);
-  const noodleHandRef = useRef<Group>(null);
-  const [cheekRipple, setCheekRipple] = useState(0);
+  const rootRef = useRef<THREE.Group>(null);
+  const rigRef = useRef<CharacterRigAPI | null>(null);
+  const headAttachRef = useRef<THREE.Group>(null);
+  const hipsAttachRef = useRef<THREE.Group>(null);
+  const noodleMeshRef = useRef<THREE.Mesh>(null);
+  const dizzyStarsRef = useRef<THREE.Group>(null);
+  const [yOffset, setYOffset] = useState(0);
 
-  const { dressGeo, dressTex } = useMemo(() => {
-    const pts = [
-      new Vector2(0.01, 0),
-      new Vector2(0.42, 0.02),
-      new Vector2(0.36, 0.25),
-      new Vector2(0.28, 0.55),
-      new Vector2(0.22, 0.78),
-      new Vector2(0.11, 0.85),
-    ];
-    const geo = new LatheGeometry(pts, 24);
+  // Preload & attach Mixamo animation clips used by Granny's states
+  const slapGltf = useGLTF(CLIP_LIBRARY.slap?.file ?? '/models/anim/Punching.glb');
+  const slapHeavyGltf = useGLTF(
+    CLIP_LIBRARY.slapHeavy?.file ?? '/models/anim/Stable Sword Outward Slash.glb',
+  );
+  const kickGltf = useGLTF(CLIP_LIBRARY.kick?.file ?? '/models/anim/Mma Kick.glb');
+  const hitHeavyGltf = useGLTF(
+    CLIP_LIBRARY.hitHeavy?.file ?? '/models/anim/Shoulder Hit And Fall.glb',
+  );
+  const staggerGltf = useGLTF(
+    CLIP_LIBRARY.stagger?.file ?? '/models/anim/Stumble Backwards.glb',
+  );
+  const koGltf = useGLTF(CLIP_LIBRARY.ko?.file ?? '/models/anim/Loser.glb');
+  const victoryGltf = useGLTF(
+    CLIP_LIBRARY.victory?.file ?? '/models/anim/Victory.glb',
+  );
 
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#f472b6';
-    g.fillRect(0, 0, 256, 256);
-    g.fillStyle = '#ffffff';
-    for (let y = 24; y < 256; y += 48) {
-      for (let x = y % 96 === 24 ? 24 : 48; x < 256; x += 48) {
-        g.beginPath();
-        g.arc(x, y, 10, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-    const tex = new CanvasTexture(c);
-    tex.colorSpace = SRGBColorSpace;
-    return { dressGeo: geo, dressTex: tex };
+  const extraClips = useMemo(() => {
+    const out: Record<string, THREE.AnimationClip> = {};
+    if (slapGltf.animations[0]) out.slap = slapGltf.animations[0];
+    if (slapHeavyGltf.animations[0]) out.slapHeavy = slapHeavyGltf.animations[0];
+    if (kickGltf.animations[0]) out.kick = kickGltf.animations[0];
+    if (hitHeavyGltf.animations[0]) out.hitHeavy = hitHeavyGltf.animations[0];
+    if (staggerGltf.animations[0]) out.stagger = staggerGltf.animations[0];
+    if (koGltf.animations[0]) out.ko = koGltf.animations[0];
+    if (victoryGltf.animations[0]) out.victory = victoryGltf.animations[0];
+    return out;
+  }, [
+    hitHeavyGltf.animations,
+    kickGltf.animations,
+    koGltf.animations,
+    slapGltf.animations,
+    slapHeavyGltf.animations,
+    staggerGltf.animations,
+    victoryGltf.animations,
+  ]);
+
+  const { dressGeo, dressTex, initialNoodleGeo } = useMemo(() => {
+    const dGeo = createDressGeometry();
+    const dTex = createPolkaDotDressTexture();
+    const nGeo = createTaperedTubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.2, 1.15, 0),
+        new THREE.Vector3(-0.3, 0.92, 0.05),
+        new THREE.Vector3(-0.32, 0.68, 0.1),
+      ]),
+      32,
+      14,
+      0.075,
+      0.045,
+    );
+    return { dressGeo: dGeo, dressTex: dTex, initialNoodleGeo: nGeo };
   }, []);
 
   useEffect(() => {
     return () => {
       dressGeo.dispose();
       dressTex.dispose();
+      initialNoodleGeo.dispose();
     };
-  }, [dressGeo, dressTex]);
+  }, [dressGeo, dressTex, initialNoodleGeo]);
+
+  const handleRigReady = useCallback((rig: CharacterRigAPI) => {
+    rigRef.current = rig;
+
+    // 1. Grandma proportions: widen hips & torso slightly (1.1 on x and z)
+    const widenedBones: string[] = [];
+    for (const bName of ['Hips', 'Spine', 'Spine1', 'Spine2']) {
+      const b = rig.bone(bName);
+      if (b) {
+        b.scale.set(1.1, 1.0, 1.1);
+        widenedBones.push(`${b.name}=(1.1,1,1.1)`);
+      }
+    }
+
+    // 2. Hide rig body triangles covered by dress & left noodle arm
+    const hiddenMeshes: string[] = [];
+    rig.scene.traverse((obj) => {
+      if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
+        const sm = obj as THREE.SkinnedMesh;
+        const hiddenRegions = hideMeshTrianglesByBones(sm, HIDDEN_BONE_REGIONS);
+        hiddenMeshes.push(`${sm.name}[${hiddenRegions.join(',')}]`);
+
+        // Tint hair material slightly cooler/lighter if present
+        const mat = sm.material as THREE.MeshStandardMaterial;
+        if (mat && mat.name === 'Ch03_Body') {
+          mat.roughness = 0.65;
+        }
+      }
+    });
+
+    // 3. Re-parent dress to Hips and head attachments to Head
+    const hipsBone = rig.bone('Hips');
+    const headBone = rig.bone('Head');
+    rig.scene.updateMatrixWorld(true);
+
+    if (hipsBone && hipsAttachRef.current) {
+      const ws = new THREE.Vector3();
+      hipsBone.getWorldScale(ws);
+      const invS = ws.y > 0 ? 1 / ws.y : 1;
+      hipsAttachRef.current.scale.setScalar(invS * RIG_SCALE);
+      hipsBone.add(hipsAttachRef.current);
+    }
+
+    if (headBone && headAttachRef.current) {
+      const ws = new THREE.Vector3();
+      headBone.getWorldScale(ws);
+      const invS = ws.y > 0 ? 1 / ws.y : 1;
+      headAttachRef.current.scale.setScalar(invS * RIG_SCALE);
+      headBone.add(headAttachRef.current);
+    }
+
+    // 4. Measure bounding box after scaling & fix y-offset so soles sit at y=0
+    rig.scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(rig.scene);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const computedOffset = Number((-box.min.y * RIG_SCALE).toFixed(4));
+    setYOffset(computedOffset);
+
+    console.log('[GrannyNoodle] rig ready', {
+      heightM: Number((size.y * RIG_SCALE).toFixed(3)),
+      yOffset: computedOffset,
+      boneScales: widenedBones,
+      hiddenMeshes,
+    });
+  }, []);
+
+  const clipConfig = useMemo(
+    () => selectClipForState(animState, moveType),
+    [animState, moveType],
+  );
+
+  const playOptions = useMemo(
+    () => ({
+      fade: 0.2,
+      loop: clipConfig.loop,
+      clamp: clipConfig.clamp,
+      timeScale: clipConfig.timeScale,
+    }),
+    [clipConfig.clamp, clipConfig.loop, clipConfig.timeScale],
+  );
+
+  // Rebuild elastic noodle left arm every frame from LeftArm -> LeftForeArm -> LeftHand
+  const pArm = useMemo(() => new THREE.Vector3(), []);
+  const pFore = useMemo(() => new THREE.Vector3(), []);
+  const pHand = useMemo(() => new THREE.Vector3(), []);
 
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    const pelvis = pelvisRef.current;
-    const torso = torsoRef.current;
-    const head = headRef.current;
-    const handGrp = noodleHandRef.current;
-    if (!pelvis || !torso || !head || !handGrp) return;
+    const rig = rigRef.current;
+    const root = rootRef.current;
+    const noodleMesh = noodleMeshRef.current;
+    if (rig && root && noodleMesh) {
+      const bArm = rig.bone('LeftArm');
+      const bFore = rig.bone('LeftForeArm');
+      const bHand = rig.bone('LeftHand');
+      if (bArm && bFore && bHand) {
+        root.updateMatrixWorld(true);
+        bArm.getWorldPosition(pArm);
+        bFore.getWorldPosition(pFore);
+        bHand.getWorldPosition(pHand);
 
-    pelvis.position.set(0, 0.65, 0);
-    pelvis.rotation.set(0, 0, 0);
-    pelvis.scale.set(1, 1, 1);
-    torso.rotation.set(0, 0, 0);
-    torso.scale.set(1, 1, 1);
-    head.rotation.set(0, 0, 0);
-    handGrp.scale.set(1, 1, 1);
-    if (backArmRef.current) backArmRef.current.rotation.set(0, 0, 0);
-    if (leftLegRef.current) leftLegRef.current.rotation.set(0, 0, 0);
-    if (rightLegRef.current) rightLegRef.current.rotation.set(0, 0, 0);
+        root.worldToLocal(pArm);
+        root.worldToLocal(pFore);
+        root.worldToLocal(pHand);
 
-    let handEnd = new Vector3(0.28, 0.2, 0.22);
-    let mid1 = new Vector3(0.32, 0.45, 0.18);
-    let mid2 = new Vector3(0.34, 0.3, 0.25);
+        // Add subtle elastic noodle curve bow during idle/attack
+        const t = clock.getElapsedTime();
+        const wobble = Math.sin(t * 5) * 0.025;
+        const mid = pFore.clone().add(new THREE.Vector3(wobble, -0.02, 0.03));
 
-    if (animState === 'idle') {
-      const sway = Math.sin(t * 2.2);
-      pelvis.position.y = 0.65 + Math.abs(sway) * 0.025;
-      torso.rotation.z = sway * 0.04;
-      head.rotation.y = Math.sin(t * 1.4) * 0.08;
-      handEnd = new Vector3(0.28 + sway * 0.05, 0.18, 0.25);
-    } else if (animState === 'attackMove') {
-      const p = animProgress;
-      if (moveType === 'spaceMeteor') {
-        const peakY = 8.0 + 36.0 * powerScale;
-        if (p < 0.1) {
-          const k = p / 0.1;
-          pelvis.position.y = 0.65 - k * 0.25;
-          pelvis.scale.set(1 + k * 0.3, 1 - k * 0.34, 1 + k * 0.3);
-          pelvis.position.x = Math.sin(t * 60) * 0.07;
-        } else if (p < 0.28) {
-          const k = 1 - Math.pow(1 - (p - 0.1) / 0.18, 3);
-          pelvis.position.y = 0.65 + k * peakY;
-          pelvis.scale.set(0.8, 1.38, 0.8);
-        } else if (p < 0.5) {
-          const k = (p - 0.28) / 0.22;
-          pelvis.position.y = 0.65 + peakY + Math.sin(k * Math.PI) * 0.8;
-          handEnd = new Vector3(0.38, 1.25 + Math.sin(k * 20) * 0.25, 0.3);
-        } else if (p < 0.72) {
-          const k = Math.pow((p - 0.5) / 0.22, 2.2);
-          pelvis.position.set(0, 0.65 + (1 - k) * peakY, k * 2.02);
-          pelvis.rotation.x = 0.5;
-          handEnd = new Vector3(0.08, 0.78, 0.62);
-        } else if (p < 0.85) {
-          const k = 1 - Math.pow(1 - (p - 0.72) / 0.13, 4);
-          pelvis.position.set(0, 0.65, 2.02);
-          torso.rotation.y = -0.7 + k * 1.45;
-          handEnd = new Vector3(0.04, 0.82, 0.66);
-        } else {
-          const k = (p - 0.85) / 0.15;
-          pelvis.position.set(0, 0.65, (1 - k) * 2.02);
-        }
-      } else if (moveType === 'timeSnap') {
-        if (p < 0.16) {
-          // Raise hand & snap!
-          handEnd = new Vector3(0.25, 1.35, 0.25);
-        } else if (p < 0.48) {
-          // Calmly walk over to frozen target
-          const k = (p - 0.16) / 0.32;
-          pelvis.position.z = k * 2.02;
-          pelvis.position.y = 0.65 + Math.abs(Math.sin(k * Math.PI * 4)) * 0.08;
-        } else if (p < 0.6) {
-          // Slap frozen target
-          const k = (p - 0.48) / 0.12;
-          pelvis.position.z = 2.02;
-          torso.rotation.y = -0.5 + k * 1.1;
-          handEnd = new Vector3(0.04, 0.82, 0.66);
-        } else if (p < 0.84) {
-          // Walk back & snap again!
-          const k = (p - 0.6) / 0.24;
-          pelvis.position.z = (1 - k) * 2.02;
-          if (k > 0.75) handEnd = new Vector3(0.25, 1.35, 0.25);
-        }
-      } else if (moveType === 'magicPortal') {
-        if (p < 0.22) {
-          const spin = p * Math.PI * 12;
-          handEnd = new Vector3(0.2 + Math.cos(spin) * 0.25, 0.8 + Math.sin(spin) * 0.25, 0.45);
-          if (backArmRef.current) backArmRef.current.rotation.x = -1.2;
-        } else if (p < 0.44) {
-          const k = (p - 0.22) / 0.22;
-          pelvis.position.z = k * 0.95;
-          pelvis.scale.setScalar(Math.max(0.15, 1 - k * 0.85));
-        } else if (p < 0.62) {
-          const k = (p - 0.44) / 0.18;
-          pelvis.position.z = 3.75;
-          pelvis.rotation.y = Math.PI;
-          pelvis.scale.setScalar(0.15 + k * 0.85);
-        } else if (p < 0.78) {
-          const k = 1 - Math.pow(1 - (p - 0.62) / 0.16, 3);
-          pelvis.position.z = 3.75 - k * 0.25;
-          pelvis.rotation.y = Math.PI;
-          torso.rotation.y = -0.5 + k * 1.1;
-          handEnd = new Vector3(0.05, 0.82, 0.68);
-        } else {
-          const k = (p - 0.78) / 0.22;
-          pelvis.position.set(0, 0.65 + Math.sin(k * Math.PI) * 1.2, (1 - k) * 3.5);
-          pelvis.rotation.y = (1 - k) * Math.PI;
-        }
-      } else if (moveType === 'tornadoDrill') {
-        if (p < 0.35) {
-          const k = p / 0.35;
-          pelvis.rotation.y = k * Math.PI * 10;
-          pelvis.position.y = 0.65 - k * 0.9;
-        } else if (p < 0.62) {
-          const k = (p - 0.35) / 0.27;
-          pelvis.position.set(0, -0.25 + k * 0.9, 3.65);
-          pelvis.rotation.y = Math.PI + k * Math.PI * 6;
-        } else {
-          const k = (p - 0.62) / 0.38;
-          pelvis.position.set(0, 0.65, (1 - k) * 3.65);
-          pelvis.rotation.y = (1 - k) * Math.PI;
-          handEnd = new Vector3(0.05, 0.82, 0.66);
-        }
-      } else if (moveType === 'humanSlingshot') {
-        if (p < 0.45) {
-          const k = p / 0.45;
-          pelvis.position.z = -k * 1.4;
-          torso.rotation.x = -0.35 * k;
-        } else if (p < 0.72) {
-          const k = 1 - Math.pow(1 - (p - 0.45) / 0.27, 4);
-          pelvis.position.set(0, 0.65 + Math.sin(k * Math.PI) * 0.9, -1.4 + k * 3.42);
-          handEnd = new Vector3(0.04, 0.82, 0.66);
-        } else {
-          const k = (p - 0.72) / 0.28;
-          pelvis.position.z = (1 - k) * 2.02;
-        }
-      } else if (moveType === 'smoothDancer') {
-        if (p < 0.55) {
-          // Spin, moonwalk, toe stand
-          pelvis.rotation.y = p * Math.PI * 8;
-          pelvis.position.z = Math.sin(p * Math.PI * 2) * 0.4;
-          pelvis.position.y = 0.65 + (p > 0.35 ? 0.22 : 0);
-        } else if (p < 0.8) {
-          const k = (p - 0.55) / 0.25;
-          pelvis.position.z = k * 2.02;
-          handEnd = new Vector3(0.04, 0.82, 0.66);
-        } else {
-          const k = (p - 0.8) / 0.2;
-          pelvis.position.z = (1 - k) * 2.02;
-        }
-      } else if (moveType === 'shadowClones') {
-        if (p < 0.42) {
-          pelvis.position.y = 0.65 + Math.sin((p / 0.42) * Math.PI) * 2.1;
-          pelvis.rotation.x = -(p / 0.42) * Math.PI * 2;
-        } else {
-          const k = (p - 0.42) / 0.58;
-          pelvis.position.z = Math.sin(k * Math.PI) * 2.02;
-          handEnd = new Vector3(0.04, 0.82, 0.66);
-        }
-      } else {
-        // Dragon Sneeze: wind up during sneeze, finish slap
-        const k = Math.sin(p * Math.PI);
-        pelvis.position.z = k * 2.02;
-        handEnd = new Vector3(0.04, 0.82, k > 0.5 ? 0.66 : 0.25);
+        const curve = new THREE.CatmullRomCurve3([pArm, mid, pHand]);
+        const nextGeo = createTaperedTubeGeometry(curve, 32, 14, 0.075, 0.045);
+        noodleMesh.geometry.dispose();
+        noodleMesh.geometry = nextGeo;
       }
-    } else if (animState === 'hitLight') {
-      const bell = Math.sin(animProgress * Math.PI);
-      head.rotation.z = Math.sin(t * 22) * 0.28 * bell;
-      head.rotation.y = -0.4 * bell;
-      setCheekRipple(Math.sin(t * 32) * bell);
-    } else if (animState === 'hitMedium') {
-      const bell = Math.sin(animProgress * Math.PI);
-      pelvis.position.z = -0.55 * bell;
-      pelvis.rotation.y = animProgress * Math.PI * 2;
-      torso.rotation.x = -0.3 * bell;
-      setCheekRipple(Math.sin(t * 34) * bell);
-    } else if (animState === 'hitHeavy') {
-      // Spin, two bounces, land flat, stand up wobbling
-      if (animProgress < 0.45) {
-        const k = animProgress / 0.45;
-        pelvis.position.set(0, 0.65 + Math.sin(k * Math.PI) * 1.5, -k * 1.2);
-        pelvis.rotation.y = k * Math.PI * 4;
-        pelvis.rotation.x = -k * (Math.PI / 2);
-      } else if (animProgress < 0.78) {
-        const k = (animProgress - 0.45) / 0.33;
-        const bounce = Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k) * 0.55;
-        pelvis.position.set(0, 0.24 + bounce, -1.2);
-        pelvis.rotation.x = -Math.PI / 2;
-      } else {
-        const k = (animProgress - 0.78) / 0.22;
-        pelvis.position.set(0, 0.24 + k * 0.41, -(1 - k) * 1.2);
-        pelvis.rotation.x = -(1 - k) * (Math.PI / 2);
-        head.rotation.z = Math.sin(t * 16) * 0.25;
-      }
-      setCheekRipple(Math.sin(t * 36) * (1 - animProgress));
-    } else if (animState === 'hitToing') {
-      // Funny spring TOING! bounce-stretch-wobble then fall flat
-      if (animProgress < 0.55) {
-        const k = animProgress / 0.55;
-        const spring = Math.sin(k * Math.PI * 3);
-        pelvis.position.y = 0.65 + Math.abs(spring) * 0.85 * (1 - k * 0.4);
-        pelvis.scale.set(
-          1 - spring * 0.28,
-          1 + spring * 0.35,
-          1 - spring * 0.28,
-        );
-        head.rotation.z = spring * 0.45;
-      } else {
-        const k = (animProgress - 0.55) / 0.45;
-        pelvis.position.set(0, 0.24 + Math.abs(Math.sin(k * Math.PI)) * 0.3 * (1 - k), 0.6 * k);
-        pelvis.rotation.x = Math.PI / 2;
-      }
-    } else if (animState === 'hitPancake') {
-      const flat = Math.sin(animProgress * Math.PI);
-      pelvis.scale.set(1 + flat * 0.55, Math.max(0.16, 1 - flat * 0.84), 1 + flat * 0.55);
-      pelvis.position.y = 0.65 * Math.max(0.2, 1 - flat * 0.8);
-    } else if (animState === 'koFall') {
-      if (animProgress < 0.6) {
-        const k = animProgress / 0.6;
-        pelvis.position.set(0, 0.65 + Math.sin(k * Math.PI) * 1.6 - k * 0.4, -k * 1.1);
-        pelvis.rotation.x = -k * (Math.PI / 2);
-      } else {
-        const k = (animProgress - 0.6) / 0.4;
-        const bounce = Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k) * 0.45;
-        pelvis.position.set(0, 0.24 + bounce, -1.1);
-        pelvis.rotation.x = -Math.PI / 2;
-      }
-    } else if (animState === 'koDown') {
-      pelvis.position.set(0, 0.24, -1.1);
-      pelvis.rotation.x = -Math.PI / 2;
-    } else if (animState === 'victory') {
-      const jump = Math.abs(Math.sin(t * 5.2)) * 0.24;
-      pelvis.position.y = 0.65 + jump;
-      torso.rotation.z = Math.sin(t * 5.2) * 0.14;
-      if (backArmRef.current) backArmRef.current.rotation.z = -2.4;
-      handEnd = new Vector3(0.35, 1.15, 0.2);
     }
 
-    if (
-      animState !== 'hitLight' &&
-      animState !== 'hitMedium' &&
-      animState !== 'hitHeavy' &&
-      cheekRipple !== 0
-    ) {
-      setCheekRipple(0);
-    }
-
-    if (noodleMeshRef.current && noodleHandRef.current) {
-      const start = new Vector3(0.24 * facingDir, 0.72, 0);
-      const curve = new CatmullRomCurve3([
-        start,
-        new Vector3(mid1.x * facingDir, mid1.y, mid1.z),
-        new Vector3(mid2.x * facingDir, mid2.y, mid2.z),
-        new Vector3(handEnd.x * facingDir, handEnd.y, handEnd.z),
-      ]);
-      const nextGeo = new TubeGeometry(curve, 24, 0.045, 8, false);
-      noodleMeshRef.current.geometry.dispose();
-      noodleMeshRef.current.geometry = nextGeo;
-      noodleHandRef.current.position.set(
-        handEnd.x * facingDir,
-        handEnd.y,
-        handEnd.z,
-      );
+    if (dizzyStarsRef.current && (mood === 'dizzy' || mood === 'ko')) {
+      dizzyStarsRef.current.rotation.y = clock.getElapsedTime() * 4.2;
     }
   });
 
+  // Note: CharacterSelection renders facing +Z (rotation [0,0.25,0]),
+  // ArenaFightersController passes rotation & facingDir.
+  void facingDir;
+
   return (
-    <group position={position} rotation={rotation}>
-      <group ref={pelvisRef} position={[0, 0.65, 0]}>
-        <group ref={torsoRef}>
-          <mesh geometry={dressGeo} castShadow receiveShadow frustumCulled={false}>
-            <meshStandardMaterial map={dressTex} roughness={0.48} />
+    <group ref={rootRef} position={position} rotation={rotation}>
+      <group position={[0, yOffset, 0]}>
+        <CharacterRig
+          model={HUMAN_MODELS.michelle}
+          scale={RIG_SCALE}
+          clip={clipConfig.clip}
+          playOptions={playOptions}
+          stripRootMotion
+          extraClips={extraClips}
+          onReady={handleRigReady}
+        />
+
+        {/* Dynamic elastic noodle left arm (in rootRef local space) */}
+        <mesh ref={noodleMeshRef} geometry={initialNoodleGeo} castShadow receiveShadow>
+          <meshStandardMaterial color="#d49b7a" roughness={0.6} />
+        </mesh>
+
+        {/* Dress attachment (re-parented to Hips on rig ready) */}
+        <group ref={hipsAttachRef}>
+          <mesh geometry={dressGeo} castShadow receiveShadow>
+            <meshPhysicalMaterial
+              map={dressTex}
+              roughness={0.85}
+              sheen={0.4}
+              sheenColor="#ffffff"
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        </group>
+
+        {/* Head attachments: hair cap, bun, gold glasses, buck teeth, mood overlay */}
+        <group ref={headAttachRef}>
+          {/* Lavender-white hair cap shell covering skull */}
+          <mesh position={[0, 0.11, -0.015]} scale={[1.05, 0.95, 1.08]} castShadow>
+            <sphereGeometry args={[0.128, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
+            <meshStandardMaterial color="#E9E4F2" roughness={0.35} />
           </mesh>
 
-          <mesh position={[0, 0.82, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.14, 0.032, 8, 18]} />
-            <meshStandardMaterial color="#ffffff" roughness={0.4} />
+          {/* Lavender-white hair bun (r=0.11, scaled 1.0 x 1.1 x 1.0) */}
+          <mesh position={[0, 0.23, -0.1]} scale={[1.0, 1.1, 1.0]} castShadow>
+            <sphereGeometry args={[0.11, 20, 16]} />
+            <meshStandardMaterial color="#E9E4F2" roughness={0.32} />
           </mesh>
 
-          <group ref={headRef} position={[0, 1.16, 0]}>
-            <mesh castShadow receiveShadow frustumCulled={false}>
-              <sphereGeometry args={[0.33, 24, 20]} />
-              <meshStandardMaterial color="#ffd6ba" roughness={0.45} />
+          {/* Round gold glasses sitting in front of eyes, clear of nose */}
+          <group position={[0, 0.065, 0.125]}>
+            {[-1, 1].map((side) => (
+              <group key={side}>
+                <mesh position={[side * 0.056, 0, 0]}>
+                  <torusGeometry args={[0.075, 0.008, 12, 28]} />
+                  <meshStandardMaterial
+                    color="#C9A227"
+                    metalness={0.9}
+                    roughness={0.25}
+                  />
+                </mesh>
+                {/* Temple arm going back toward ear */}
+                <mesh
+                  position={[side * 0.115, 0.005, -0.07]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                >
+                  <cylinderGeometry args={[0.004, 0.004, 0.14, 8]} />
+                  <meshStandardMaterial
+                    color="#C9A227"
+                    metalness={0.9}
+                    roughness={0.25}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Bridge */}
+            <mesh position={[0, 0.01, 0.005]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.005, 0.005, 0.04, 8]} />
+              <meshStandardMaterial
+                color="#C9A227"
+                metalness={0.9}
+                roughness={0.25}
+              />
             </mesh>
-            {[-1, 1].map((s) => (
-              <mesh key={s} position={[s * 0.32, 0, 0]}>
-                <sphereGeometry args={[0.065, 10, 8]} />
-                <meshStandardMaterial color="#ffd6ba" roughness={0.45} />
+          </group>
+
+          {/* Dark mouth backing + protruding white buck teeth */}
+          <group position={[0, -0.025, 0.118]}>
+            <mesh position={[0, -0.004, -0.006]}>
+              <boxGeometry args={[0.052, 0.028, 0.012]} />
+              <meshStandardMaterial color="#1e1b2e" roughness={0.8} />
+            </mesh>
+            {[-1, 1].map((side) => (
+              <mesh key={side} position={[side * 0.013, -0.003, 0.006]} castShadow>
+                <boxGeometry args={[0.02, 0.024, 0.014]} />
+                <meshStandardMaterial color="#ffffff" roughness={0.2} />
               </mesh>
             ))}
-            <mesh position={[0, 0.1, -0.05]} scale={[1.05, 0.9, 1.02]} castShadow>
-              <sphereGeometry args={[0.31, 18, 14]} />
-              <meshStandardMaterial color="#cbd5e1" roughness={0.55} />
-            </mesh>
-            <mesh position={[0, 0.42, -0.04]} castShadow>
-              <sphereGeometry args={[0.16, 16, 12]} />
-              <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
-            </mesh>
-            <group position={[0, 0.03, 0.31]}>
-              {[-1, 1].map((side) => (
-                <mesh key={side} position={[side * 0.115, 0, 0]}>
-                  <torusGeometry args={[0.095, 0.016, 8, 20]} />
-                  <meshStandardMaterial color="#facc15" metalness={0.5} roughness={0.25} />
-                </mesh>
-              ))}
-              <mesh rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry args={[0.012, 0.012, 0.07, 8]} />
-                <meshStandardMaterial color="#facc15" metalness={0.5} roughness={0.25} />
-              </mesh>
+          </group>
+
+          {/* CartoonMood expression overlay (cocky | scared | hit | dizzy | ko | victory) */}
+          {(mood === 'dizzy' || mood === 'ko') && (
+            <group ref={dizzyStarsRef} position={[0, 0.34, 0]}>
+              {[0, 1, 2].map((idx) => {
+                const a = (idx / 3) * Math.PI * 2;
+                return (
+                  <mesh
+                    key={idx}
+                    position={[Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16]}
+                  >
+                    <octahedronGeometry args={[0.025, 0]} />
+                    <meshStandardMaterial
+                      color="#facc15"
+                      emissive="#facc15"
+                      emissiveIntensity={0.6}
+                    />
+                  </mesh>
+                );
+              })}
             </group>
-            <CartoonFace
-              mood={mood}
-              headRadius={0.33}
-              buckTooth
-              cheekRipple={cheekRipple}
-            />
-          </group>
-
-          <group ref={backArmRef} position={[-0.24 * facingDir, 0.72, 0]}>
-            <mesh position={[0, -0.22, 0]} castShadow frustumCulled={false}>
-              <capsuleGeometry args={[0.055, 0.34, 6, 10]} />
-              <meshStandardMaterial color="#f472b6" roughness={0.5} />
+          )}
+          {(mood === 'scared' || mood === 'hit') && (
+            <mesh position={[0.11, 0.15, 0.08]}>
+              <sphereGeometry args={[0.018, 10, 8]} />
+              <meshStandardMaterial color="#38bdf8" roughness={0.15} />
             </mesh>
-            <mesh position={[0, -0.45, 0]} castShadow frustumCulled={false}>
-              <sphereGeometry args={[0.1, 12, 10]} />
-              <meshStandardMaterial color="#ffd6ba" roughness={0.45} />
-            </mesh>
-          </group>
-
-          <mesh ref={noodleMeshRef} castShadow frustumCulled={false}>
-            <tubeGeometry
-              args={[
-                new CatmullRomCurve3([
-                  new Vector3(0.24 * facingDir, 0.72, 0),
-                  new Vector3(0.3 * facingDir, 0.45, 0.15),
-                  new Vector3(0.28 * facingDir, 0.2, 0.22),
-                ]),
-                16,
-                0.045,
-                8,
-                false,
-              ]}
-            />
-            <meshStandardMaterial color="#ffd6ba" roughness={0.45} />
-          </mesh>
-          <group
-            ref={noodleHandRef}
-            position={[0.28 * facingDir, 0.2, 0.22]}
-            renderOrder={2}
-          >
-            <mesh scale={[1.1, 1.2, 0.7]} castShadow frustumCulled={false}>
-              <sphereGeometry args={[0.13, 14, 12]} />
-              <meshStandardMaterial color="#ffd6ba" roughness={0.45} />
-            </mesh>
-          </group>
-        </group>
-
-        <group ref={leftLegRef} position={[-0.14, 0, 0]}>
-          <mesh position={[0, -0.28, 0]} castShadow>
-            <capsuleGeometry args={[0.055, 0.46, 6, 10]} />
-            <meshStandardMaterial color="#ffd6ba" roughness={0.5} />
-          </mesh>
-          <mesh position={[0, -0.58, 0.05]} scale={[1, 0.65, 1.4]} castShadow>
-            <sphereGeometry args={[0.11, 12, 10]} />
-            <meshStandardMaterial color="#8b5cf6" roughness={0.3} />
-          </mesh>
-        </group>
-        <group ref={rightLegRef} position={[0.14, 0, 0]}>
-          <mesh position={[0, -0.28, 0]} castShadow>
-            <capsuleGeometry args={[0.055, 0.46, 6, 10]} />
-            <meshStandardMaterial color="#ffd6ba" roughness={0.5} />
-          </mesh>
-          <mesh position={[0, -0.58, 0.05]} scale={[1, 0.65, 1.4]} castShadow>
-            <sphereGeometry args={[0.11, 12, 10]} />
-            <meshStandardMaterial color="#8b5cf6" roughness={0.3} />
-          </mesh>
+          )}
         </group>
       </group>
     </group>
   );
 }
+
+export default GrannyNoodle;

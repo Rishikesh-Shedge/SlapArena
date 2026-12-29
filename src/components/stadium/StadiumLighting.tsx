@@ -5,7 +5,10 @@ import type { Group, SpotLight } from 'three';
 import { useMatchStore } from '../../store/useMatchStore';
 
 /**
- * Championship stadium lighting with dynamic knockout/victory spotlight sweeps.
+ * Photorealistic 3-point stadium lighting rig:
+ * - Warm 5000K key light (30 deg off camera axis, 2048px soft shadow)
+ * - Cool rim light behind fighters for crowd separation
+ * - Soft camera-left fill + low ambient/hemisphere base
  */
 export function StadiumLighting() {
   const spotRef = useRef<SpotLight>(null);
@@ -14,7 +17,7 @@ export function StadiumLighting() {
 
   const platformTarget = useMemo(() => {
     const obj = new Object3D();
-    obj.position.set(0, 0.85, 0);
+    obj.position.set(0, 1.0, 0);
     return obj;
   }, []);
 
@@ -39,8 +42,8 @@ export function StadiumLighting() {
     }
     if (spotRef.current) {
       spotRef.current.intensity = isClimax
-        ? 440 + Math.sin(t * 10) * 80
-        : 360;
+        ? 180 + Math.sin(t * 10) * 50
+        : 90;
     }
   });
 
@@ -48,33 +51,51 @@ export function StadiumLighting() {
     <group>
       <primitive object={platformTarget} />
 
-      <ambientLight intensity={0.85} color="#dbeafe" />
-      <hemisphereLight args={['#cfd8ff', '#2a1450', 1.7]} />
+      {/* Low base ambient + hemisphere so shadows stay rich, never pitch black */}
+      <ambientLight intensity={0.22} color="#e2e8f0" />
+      <hemisphereLight args={['#cbd5e1', '#1e1b4b', 0.35]} />
 
+      {/* Warm 5000K key light, high and ~30 deg off camera axis */}
       <directionalLight
-        position={[4, 14, 8]}
-        intensity={1.55}
-        color="#f8fafc"
+        position={[6.5, 13.5, 9.5]}
+        intensity={3.0}
+        color="#fff5e4"
         castShadow
-        shadow-mapSize-width={512}
-        shadow-mapSize-height={512}
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
         shadow-camera-near={2}
-        shadow-camera-far={32}
-        shadow-camera-left={-8}
-        shadow-camera-right={8}
-        shadow-camera-top={8}
-        shadow-camera-bottom={-8}
+        shadow-camera-far={28}
+        shadow-camera-left={-5.5}
+        shadow-camera-right={5.5}
+        shadow-camera-top={5.5}
+        shadow-camera-bottom={-5.5}
         shadow-bias={-0.0005}
+        shadow-normalBias={0.02}
       />
 
+      {/* Cool rim light behind fighters to separate them from dark stands */}
+      <directionalLight
+        position={[0, 6.5, -7.5]}
+        intensity={2.0}
+        color="#bae6fd"
+      />
+
+      {/* Soft fill from camera-left */}
+      <directionalLight
+        position={[-7, 4.5, 6]}
+        intensity={0.4}
+        color="#e2e8f0"
+      />
+
+      {/* Subtle overhead arena spot (boosts during KO/victory) */}
       <spotLight
         ref={spotRef}
         position={[0, 14, 3]}
         angle={0.45}
-        penumbra={0.7}
-        intensity={360}
+        penumbra={0.75}
+        intensity={90}
         distance={32}
-        color="#ffffff"
+        color="#fff7ed"
       />
 
       <group ref={leftBeamRef} position={[-5.5, 13, 0]} rotation={[0, 0, -0.34]}>
@@ -83,7 +104,7 @@ export function StadiumLighting() {
           <meshBasicMaterial
             color="#38bdf8"
             transparent
-            opacity={0.055}
+            opacity={0.035}
             depthWrite={false}
             blending={AdditiveBlending}
             side={2}
@@ -97,7 +118,7 @@ export function StadiumLighting() {
           <meshBasicMaterial
             color="#ec4899"
             transparent
-            opacity={0.055}
+            opacity={0.035}
             depthWrite={false}
             blending={AdditiveBlending}
             side={2}

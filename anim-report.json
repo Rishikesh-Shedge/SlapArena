@@ -1,0 +1,249 @@
+[
+  {
+    "file": "Aj.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 0,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 82,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:LFootTongue"
+  },
+  {
+    "file": "Ch03_nonPBR.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 0,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 52,
+    "firstJoint": "mixamorig:Head",
+    "lastJoint": "mixamorig:RightToeBase"
+  },
+  {
+    "file": "Ch43_nonPBR.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 0,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Dodging Back.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 2.667,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Getting Up.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 2.667,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Insult.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 2.667,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Loser.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 3.25,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Mma Kick.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 1.667,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Punching.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 1,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Rallying.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 6.167,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Running.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 0.667,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Shoulder Hit And Fall.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 3.083,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Stable Sword Outward Slash.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 2,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Start Walking.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 2.917,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Stumble Backwards.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 3.333,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Stunned.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 2.125,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Threatening.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 4.375,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Ty.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 0,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 69,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  },
+  {
+    "file": "Victory.glb",
+    "clips": [
+      {
+        "name": "mixamo.com",
+        "durationSec": 4.792,
+        "hasRootTranslation": true
+      }
+    ],
+    "jointCount": 65,
+    "firstJoint": "mixamorig:Hips",
+    "lastJoint": "mixamorig:RightToe_End"
+  }
+]

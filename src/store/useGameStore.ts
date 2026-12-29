@@ -1,5 +1,9 @@
 import { create } from 'zustand';
 
+import type { FighterId } from '../characters/fighterCatalog';
+
+export type { FighterId };
+
 export type NavScreen =
   | 'home'
   | 'characters'
@@ -15,7 +19,6 @@ export type ActiveModal =
   | 'friendRoom'
   | 'settings';
 
-export type FighterId = 'granny' | 'tank';
 export type BotDifficulty = 'easy' | 'medium' | 'hard' | 'expert';
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 
@@ -103,7 +106,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
   playCount: 0,
   activeScreen: 'home',
   activeModal: 'none',
-  selectedFighterId: 'granny',
+  selectedFighterId: 'aj',
   botDifficulty: 'medium',
   settings: loadPersistedSettings(),
   player: {

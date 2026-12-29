@@ -7,8 +7,8 @@ import {
 import { announcer } from '../audio/Announcer';
 import { soundEngine } from '../audio/SoundEngine';
 import type { CartoonMood } from '../characters/CartoonFace';
-import { GrannyNoodle, type GrannyAnimState } from '../characters/GrannyNoodle';
-import { TinyTank, type TankAnimState } from '../characters/TinyTank';
+import { FIGHTER_CATALOG, type FighterId } from '../characters/fighterCatalog';
+import { MixamoFighter, type MixamoAnimState } from '../characters/MixamoFighter';
 import { PLATFORM_TOP } from '../components/stadium/FightingPlatform';
 import { StadiumCamera } from '../components/stadium/StadiumCamera';
 import { AnimeSlapVFX } from '../components/vfx/AnimeSlapVFX';
@@ -16,7 +16,6 @@ import { KoEffects } from '../components/vfx/KoEffects';
 import { SlapVFX } from '../components/vfx/SlapVFX';
 import { SpaceBackdrop } from '../components/vfx/SpaceBackdrop';
 import { useCrowdStore } from '../store/useCrowdStore';
-import type { FighterId } from '../store/useGameStore';
 import { useMatchStore } from '../store/useMatchStore';
 import { useShowcaseStore } from '../store/useShowcaseStore';
 
@@ -41,35 +40,23 @@ function FighterActor({
   position: [number, number, number];
   rotation: [number, number, number];
   mood: CartoonMood;
-  animState: GrannyAnimState | TankAnimState;
+  animState: MixamoAnimState;
   animProgress: number;
   moveType: MoveType;
   powerScale: number;
   facingDir: 1 | -1;
 }) {
-  if (id === 'granny') {
-    return (
-      <GrannyNoodle
-        position={position}
-        rotation={rotation}
-        mood={mood}
-        animState={animState as GrannyAnimState}
-        animProgress={animProgress}
-        moveType={moveType}
-        powerScale={powerScale}
-        facingDir={facingDir}
-      />
-    );
-  }
   return (
-    <TinyTank
+    <MixamoFighter
+      fighterId={id}
       position={position}
       rotation={rotation}
       mood={mood}
-      animState={animState as TankAnimState}
+      animState={animState}
       animProgress={animProgress}
       moveType={moveType}
       powerScale={powerScale}
+      facingDir={facingDir}
     />
   );
 }
@@ -237,7 +224,7 @@ export function ArenaFightersController({
         soundEngine.playSlapByZone(evaluation.zone, move === 'spaceMeteor');
         if (move === 'magicPortal') soundEngine.playToing();
         soundEngine.playCharacterReaction(
-          defenderId === 'granny' ? 'professor' : 'beast',
+          FIGHTER_CATALOG[defenderId].voiceType,
           'pain',
         );
 
@@ -360,16 +347,16 @@ export function ArenaFightersController({
     }
   });
 
-  const leftId: FighterId = isInMatch ? matchFighters[1].id : 'granny';
-  const rightId: FighterId = isInMatch ? matchFighters[2].id : 'tank';
+  const leftId: FighterId = isInMatch ? matchFighters[1].id : 'aj';
+  const rightId: FighterId = isInMatch ? matchFighters[2].id : 'ch43';
 
-  let leftAnim: GrannyAnimState | TankAnimState = 'idle';
+  let leftAnim: MixamoAnimState = 'idle';
   let leftMood: CartoonMood = 'cocky';
   let leftProg = progress;
   let leftMove: MoveType = 'spaceMeteor';
   let leftPow = 1;
 
-  let rightAnim: GrannyAnimState | TankAnimState = 'idle';
+  let rightAnim: MixamoAnimState = 'idle';
   let rightMood: CartoonMood = 'cocky';
   let rightProg = progress;
   let rightMove: MoveType = 'spaceMeteor';
@@ -413,7 +400,7 @@ export function ArenaFightersController({
     isLeftAttacker: boolean,
     powScale: number,
     impactAt: number,
-    reactionAnim: GrannyAnimState | TankAnimState,
+    reactionAnim: MixamoAnimState,
     reactionMood: CartoonMood,
   ) => {
     const dir = isLeftAttacker ? 1 : -1;
@@ -562,7 +549,7 @@ export function ArenaFightersController({
               ? 0.8
               : 1.0;
 
-      const reactAnim: GrannyAnimState | TankAnimState =
+      const reactAnim: MixamoAnimState =
         move === 'magicPortal'
           ? 'hitToing'
           : reactionTier === 'light'
@@ -590,7 +577,7 @@ export function ArenaFightersController({
     } else {
       const move = showcaseAction as MoveType;
       const impactAt = SIGNATURE_MOVES[move].impactProgress;
-      const reactAnim: GrannyAnimState | TankAnimState =
+      const reactAnim: MixamoAnimState =
         move === 'magicPortal' ? 'hitToing' : 'hitHeavy';
       applyMoveVisuals(move, true, 1, impactAt, reactAnim, 'dizzy');
     }
