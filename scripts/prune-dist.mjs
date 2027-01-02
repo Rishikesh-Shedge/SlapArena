@@ -11,7 +11,11 @@ if (fs.existsSync(mixamoDir)) {
 const unusedAnimGlbs = [
   'Dodging Back.glb',
   'Getting Up.glb',
+  'Hit By Car.glb',
+  'Idle.glb',
   'Insult.glb',
+  'Jumping.glb',
+  'Laughing.glb',
   'Loser.glb',
   'Mma Kick.glb',
   'Punching.glb',

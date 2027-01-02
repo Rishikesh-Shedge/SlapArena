@@ -259,15 +259,14 @@ export function useCharacterRig(
         stripRootMotion: playStripOverride,
       } = playOpts;
 
-      let nextAction = actionsRef.current[name];
       const baseClip = preparedClips[name];
-      if (!nextAction || !baseClip) {
+      if (!baseClip) {
         console.warn(`[useCharacterRig] play("${name}"): clip not found`);
         return null;
       }
 
-      // Re-acquire via clipAction if dispose() uncached the action (e.g. StrictMode / manual dispose).
-      nextAction = mixerRef.current.clipAction(baseClip);
+      // Acquire directly from mixer so play() never depends on actionsRef effect timing.
+      let nextAction = mixerRef.current.clipAction(baseClip);
 
       // Allow per-play stripRootMotion override even if rig default differs.
       if (playStripOverride === true && !stripRootMotion) {

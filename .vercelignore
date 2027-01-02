@@ -4,7 +4,11 @@ public/models/mixamo/
 # Raw 35MB Mixamo animation GLBs (replaced at runtime by public/models/anim/clips/*.anim.json)
 public/models/anim/Dodging Back.glb
 public/models/anim/Getting Up.glb
+public/models/anim/Hit By Car.glb
+public/models/anim/Idle.glb
 public/models/anim/Insult.glb
+public/models/anim/Jumping.glb
+public/models/anim/Laughing.glb
 public/models/anim/Loser.glb
 public/models/anim/Mma Kick.glb
 public/models/anim/Punching.glb

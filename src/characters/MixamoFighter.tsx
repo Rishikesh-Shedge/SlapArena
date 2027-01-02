@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { MoveType } from '../animations/SignatureMoves';
@@ -33,12 +33,17 @@ interface MixamoFighterProps {
 }
 
 const MIXAMO_CLIP_URLS: Record<string, string> = {
-  idle: '/models/anim/clips/Rallying.anim.json',
+  idle: '/models/anim/clips/Idle.anim.json',
   slap: '/models/anim/clips/Punching.anim.json',
   slapHeavy: '/models/anim/clips/Stable Sword Outward Slash.anim.json',
   kick: '/models/anim/clips/Mma Kick.anim.json',
+  jump: '/models/anim/clips/Jumping.anim.json',
+  laugh: '/models/anim/clips/Laughing.anim.json',
+  taunt: '/models/anim/clips/Insult.anim.json',
+  hitByCar: '/models/anim/clips/Hit By Car.anim.json',
   hitHeavy: '/models/anim/clips/Shoulder Hit And Fall.anim.json',
   stagger: '/models/anim/clips/Stumble Backwards.anim.json',
+  dizzy: '/models/anim/clips/Stunned.anim.json',
   ko: '/models/anim/clips/Loser.anim.json',
   victory: '/models/anim/clips/Victory.anim.json',
   rally: '/models/anim/clips/Rallying.anim.json',
@@ -47,10 +52,16 @@ const MIXAMO_CLIP_URLS: Record<string, string> = {
 function selectClipForState(
   animState: MixamoAnimState,
   moveType: MoveType,
+  idleVariant: 'idle' | 'taunt' | 'laugh' | 'rally',
 ): { clip: string; loop: boolean; clamp: boolean; timeScale: number } {
   switch (animState) {
     case 'idle':
-      return { clip: 'idle', loop: true, clamp: false, timeScale: 0.45 };
+      return {
+        clip: idleVariant,
+        loop: true,
+        clamp: false,
+        timeScale: 1.0,
+      };
     case 'attackMove':
       if (moveType === 'dragonSneeze') {
         return { clip: 'kick', loop: false, clamp: true, timeScale: 1.2 };
@@ -58,7 +69,10 @@ function selectClipForState(
       if (moveType === 'smoothDancer') {
         return { clip: 'rally', loop: false, clamp: true, timeScale: 1.35 };
       }
-      if (moveType === 'spaceMeteor' || moveType === 'tornadoDrill') {
+      if (moveType === 'spaceMeteor') {
+        return { clip: 'jump', loop: false, clamp: true, timeScale: 1.25 };
+      }
+      if (moveType === 'tornadoDrill' || moveType === 'humanSlingshot') {
         return { clip: 'slapHeavy', loop: false, clamp: true, timeScale: 1.25 };
       }
       return { clip: 'slap', loop: false, clamp: true, timeScale: 1.25 };
@@ -66,9 +80,10 @@ function selectClipForState(
     case 'hitMedium':
       return { clip: 'stagger', loop: false, clamp: true, timeScale: 1.2 };
     case 'hitHeavy':
-    case 'hitPancake':
     case 'hitToing':
-      return { clip: 'hitHeavy', loop: false, clamp: true, timeScale: 1.1 };
+      return { clip: 'hitByCar', loop: false, clamp: true, timeScale: 1.15 };
+    case 'hitPancake':
+      return { clip: 'dizzy', loop: false, clamp: true, timeScale: 1.1 };
     case 'koFall':
       return { clip: 'hitHeavy', loop: false, clamp: true, timeScale: 1.0 };
     case 'koDown':
@@ -95,7 +110,23 @@ export function MixamoFighter({
   const headAttachRef = useRef<THREE.Group>(null);
   const dizzyStarsRef = useRef<THREE.Group>(null);
   const [yOffset, setYOffset] = useState(0);
+  const [idleVariant, setIdleVariant] = useState<'idle' | 'taunt' | 'laugh' | 'rally'>('idle');
   const extraClips = useAnimClipSet(MIXAMO_CLIP_URLS);
+
+  // Cycle subtle idle emotes occasionally so fighters look alive on the home screen.
+  useEffect(() => {
+    if (animState !== 'idle') return;
+    const variants: Array<'idle' | 'taunt' | 'laugh' | 'rally'> =
+      facingDir === 1
+        ? ['idle', 'taunt', 'idle', 'rally']
+        : ['idle', 'laugh', 'idle', 'taunt'];
+    let idx = 0;
+    const timer = window.setInterval(() => {
+      idx = (idx + 1) % variants.length;
+      setIdleVariant(variants[idx]);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [animState, facingDir]);
 
   const handleRigReady = useCallback((rig: CharacterRigAPI) => {
     rig.scene.updateMatrixWorld(true);
@@ -115,13 +146,13 @@ export function MixamoFighter({
   }, []);
 
   const clipConfig = useMemo(
-    () => selectClipForState(animState, moveType),
-    [animState, moveType],
+    () => selectClipForState(animState, moveType, idleVariant),
+    [animState, idleVariant, moveType],
   );
 
   const playOptions = useMemo(
     () => ({
-      fade: 0.2,
+      fade: 0.25,
       loop: clipConfig.loop,
       clamp: clipConfig.clamp,
       timeScale: clipConfig.timeScale,
@@ -134,8 +165,6 @@ export function MixamoFighter({
       dizzyStarsRef.current.rotation.y = clock.getElapsedTime() * 4.2;
     }
   });
-
-  void facingDir;
 
   return (
     <group position={position} rotation={rotation}>

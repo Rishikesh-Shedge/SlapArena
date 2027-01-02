@@ -42,7 +42,8 @@ export function CharacterRig({
 
   useEffect(() => {
     if (!clip) return;
-    if (rig.current === clip) return;
+    const existing = rig.actions[clip];
+    if (rig.current === clip && existing?.isRunning()) return;
     rig.play(clip, playOptions);
   }, [clip, playOptions, rig]);
 
