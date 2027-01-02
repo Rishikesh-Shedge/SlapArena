@@ -53,6 +53,7 @@ const MIXAMO_CLIP_URLS: Record<string, string> = {
 function selectClipForState(
   animState: MixamoAnimState,
   moveType: MoveType,
+  animProgress: number,
   idleVariant: 'idle' | 'taunt' | 'laugh' | 'rally',
 ): { clip: string; loop: boolean; clamp: boolean; timeScale: number } {
   switch (animState) {
@@ -71,7 +72,9 @@ function selectClipForState(
         return { clip: 'rally', loop: false, clamp: true, timeScale: 1.35 };
       }
       if (moveType === 'spaceMeteor') {
-        return { clip: 'jump', loop: false, clamp: true, timeScale: 1.25 };
+        return animProgress < 0.5
+          ? { clip: 'jump', loop: false, clamp: true, timeScale: 1.2 }
+          : { clip: 'slapHeavy', loop: false, clamp: true, timeScale: 1.4 };
       }
       if (moveType === 'tornadoDrill' || moveType === 'humanSlingshot') {
         return { clip: 'slapHeavy', loop: false, clamp: true, timeScale: 1.25 };
@@ -152,8 +155,8 @@ export function MixamoFighter({
   }, []);
 
   const clipConfig = useMemo(
-    () => selectClipForState(animState, moveType, idleVariant),
-    [animState, idleVariant, moveType],
+    () => selectClipForState(animState, moveType, animProgress, idleVariant),
+    [animProgress, animState, idleVariant, moveType],
   );
 
   const playOptions = useMemo(
