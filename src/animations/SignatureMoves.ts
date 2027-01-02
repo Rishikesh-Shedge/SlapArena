@@ -61,8 +61,8 @@ export const SIGNATURE_MOVES: Record<MoveType, SignatureMoveDef> = {
   dragonSneeze: {
     id: 'dragonSneeze',
     label: 'Dragon Sneeze',
-    durationSec: 5.4,
-    impactProgress: 0.72,
+    durationSec: 4.8,
+    impactProgress: 0.375,
   },
 };
 

@@ -12,11 +12,13 @@ interface SpaceBackdropProps {
   slingshotOrigin?: [number, number, number];
   showDragon?: boolean;
   dragonPos?: [number, number, number];
+  dragonTargetPos?: [number, number, number];
+  dragonSneezeProgress?: number | null;
 }
 
 /**
  * Solar System (Sun, orbiting Earth, Saturn with rings, stars) above the stadium roof,
- * plus move-specific props (Tornado Drill, Human Slingshot ropes, Dragon Head).
+ * plus move-specific props (Tornado Drill, Human Slingshot ropes, Cartoon Dragon).
  */
 export function SpaceBackdrop({
   showSolarSystem = false,
@@ -25,7 +27,9 @@ export function SpaceBackdrop({
   showSlingshot = false,
   slingshotOrigin = [-2.2, 1.8, 0],
   showDragon = false,
-  dragonPos = [-2.0, 3.0, -0.5],
+  dragonPos = [-2.35, 3.35, -0.55],
+  dragonTargetPos = [-1.45, 2.0, 0],
+  dragonSneezeProgress = null,
 }: SpaceBackdropProps) {
   const earthOrbitRef = useRef<Group>(null);
   const saturnOrbitRef = useRef<Group>(null);
@@ -130,7 +134,13 @@ export function SpaceBackdrop({
       )}
 
       {/* Funny Low-Poly Cartoon Dragon for Dragon Sneeze */}
-      {showDragon && <CartoonDragon position={dragonPos} />}
+      {showDragon && (
+        <CartoonDragon
+          position={dragonPos}
+          targetPos={dragonTargetPos}
+          sneezeProgress={dragonSneezeProgress}
+        />
+      )}
     </group>
   );
 }

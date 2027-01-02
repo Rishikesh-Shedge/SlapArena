@@ -17,6 +17,7 @@ export type MixamoAnimState =
   | 'hitHeavy'
   | 'hitPancake'
   | 'hitToing'
+  | 'sneezeFall'
   | 'koFall'
   | 'koDown'
   | 'victory';
@@ -46,6 +47,7 @@ const MIXAMO_CLIP_URLS: Record<string, string> = {
   stagger: '/models/anim/clips/Stumble Backwards.anim.json',
   dizzy: '/models/anim/clips/Stunned.anim.json',
   ko: '/models/anim/clips/Loser.anim.json',
+  getUp: '/models/anim/clips/Getting Up.anim.json',
   victory: '/models/anim/clips/Victory.anim.json',
   rally: '/models/anim/clips/Rallying.anim.json',
 };
@@ -88,6 +90,10 @@ function selectClipForState(
       return { clip: 'hitByCar', loop: false, clamp: true, timeScale: 1.15 };
     case 'hitPancake':
       return { clip: 'dizzy', loop: false, clamp: true, timeScale: 1.1 };
+    case 'sneezeFall':
+      return animProgress >= 0.6
+        ? { clip: 'getUp', loop: false, clamp: true, timeScale: 1.4 }
+        : { clip: 'hitHeavy', loop: false, clamp: true, timeScale: 1.0 };
     case 'koFall':
       return { clip: 'hitHeavy', loop: false, clamp: true, timeScale: 1.0 };
     case 'koDown':

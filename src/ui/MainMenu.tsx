@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { FIGHTER_CATALOG } from '../characters/fighterCatalog';
 import { useGameStore } from '../store/useGameStore';
 import { useShowcaseStore, type ShowcaseAction } from '../store/useShowcaseStore';
@@ -35,6 +36,19 @@ export function MainMenu() {
   const player = useGameStore((s) => s.player);
   const activeAction = useShowcaseStore((s) => s.activeAction);
   const triggerAction = useShowcaseStore((s) => s.triggerAction);
+
+  // Press 'N' anywhere on the home screen to test Dragon Sneeze
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'KeyN' && !e.repeat) {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        triggerAction('dragonSneeze');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [triggerAction]);
 
   const showcaseButtons: { id: ShowcaseAction; label: string }[] = [
     { id: 'spaceMeteor', label: '☄️ Space Meteor' },

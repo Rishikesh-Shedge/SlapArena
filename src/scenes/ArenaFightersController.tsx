@@ -406,7 +406,9 @@ export function ArenaFightersController({
   let showSlingshot = false;
   let slingshotOrigin: [number, number, number] = [-2.2, PLATFORM_TOP + 0.9, 0];
   let showDragon = false;
-  let dragonPos: [number, number, number] = [-2.0, PLATFORM_TOP + 2.2, -0.5];
+  let dragonPos: [number, number, number] = [-2.35, PLATFORM_TOP + 2.35, -0.55];
+  let dragonTargetPos: [number, number, number] = [-1.45, PLATFORM_TOP + 1.0, 0];
+  let dragonSneezeProgress: number | null = null;
 
   let showRasengan = false;
   let rasenganPos: [number, number, number] = [-1.45, PLATFORM_TOP + 1.5, 0.2];
@@ -492,12 +494,34 @@ export function ArenaFightersController({
       cloneAttackerId = isLeftAttacker ? leftId : rightId;
       cloneAttackerPos = [-1.45 * dir, PLATFORM_TOP, 0];
       cloneTargetPos = [1.45 * dir, PLATFORM_TOP, 0];
-    } else if (move === 'dragonSneeze' && progress > 0.15 && progress < 0.75) {
+    } else if (move === 'dragonSneeze') {
       showDragon = true;
-      dragonPos = [-2.0 * dir, PLATFORM_TOP + 2.2, -0.5];
+      // Target the player (red-cap AJ on the left at x=-1.45)
+      dragonPos = [-2.35, PLATFORM_TOP + 2.35, -0.55];
+      dragonTargetPos = [-1.45, PLATFORM_TOP + 1.0, 0];
+      dragonSneezeProgress = progress;
     }
 
-    if (progress >= impactAt) {
+    if (move === 'dragonSneeze') {
+      // Player (left, red cap) stays still during build-up, falls on cloud hit, then gets up.
+      // Other fighter (right) stays completely unchanged.
+      if (progress < impactAt) {
+        leftAnim = 'idle';
+        leftMood = progress > 0.18 ? 'scared' : 'cocky';
+      } else {
+        const post = (progress - impactAt) / (1 - impactAt);
+        leftAnim = 'sneezeFall';
+        leftProg = post;
+        leftMood = post < 0.35 ? 'hit' : 'dizzy';
+        showImpact = post < 0.25;
+        impactProgress = Math.min(1, post / 0.25);
+        impactIntensity = 1.0;
+        impactPos = [-1.45, PLATFORM_TOP + 1.3, 0.2];
+      }
+      if (progress >= 0.3125 && progress <= 0.42) {
+        shakeIntensity = 0.09;
+      }
+    } else if (progress >= impactAt) {
       const post = (progress - impactAt) / (1 - impactAt);
       showImpact = post < 0.55;
       impactProgress = Math.min(1, post / 0.55);
@@ -629,6 +653,8 @@ export function ArenaFightersController({
         slingshotOrigin={slingshotOrigin}
         showDragon={showDragon}
         dragonPos={dragonPos}
+        dragonTargetPos={dragonTargetPos}
+        dragonSneezeProgress={dragonSneezeProgress}
       />
 
       <ShadowClonesVFX
