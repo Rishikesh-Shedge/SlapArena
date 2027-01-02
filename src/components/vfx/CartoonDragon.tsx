@@ -52,9 +52,29 @@ export function CartoonDragon({
   const blushLeftRef = useRef<THREE.Mesh>(null);
   const blushRightRef = useRef<THREE.Mesh>(null);
 
+  // Fly from attacker side (0..0.16) to hover right in front of the opposite player
+  const dir = targetPos[0] >= position[0] ? 1 : -1;
+  const hoverPos: [number, number, number] = [
+    targetPos[0] - dir * 1.15,
+    targetPos[1] + 0.85,
+    targetPos[2] + 0.25,
+  ];
+  const flyT =
+    sneezeProgress !== null ? THREE.MathUtils.clamp(sneezeProgress / 0.16, 0, 1) : 1;
+  const easedFly = 1 - Math.pow(1 - flyT, 3);
+  const currentPos: [number, number, number] =
+    sneezeProgress !== null
+      ? [
+          THREE.MathUtils.lerp(position[0], hoverPos[0], easedFly),
+          THREE.MathUtils.lerp(position[1], hoverPos[1], easedFly) +
+            Math.sin(flyT * Math.PI) * 0.45,
+          THREE.MathUtils.lerp(position[2], hoverPos[2], easedFly),
+        ]
+      : position;
+
   const yawToTarget = Math.atan2(
-    targetPos[0] - position[0],
-    targetPos[2] - position[2],
+    targetPos[0] - currentPos[0],
+    targetPos[2] - currentPos[2],
   );
 
   useFrame(({ clock }) => {
@@ -159,15 +179,22 @@ export function CartoonDragon({
   const cloudPos: [number, number, number] =
     cloudT >= 0
       ? [
-          THREE.MathUtils.lerp(position[0], targetPos[0], Math.min(1, cloudT * 1.4)),
-          THREE.MathUtils.lerp(position[1] + 0.25, targetPos[1] + 0.1, Math.min(1, cloudT * 1.4)),
-          THREE.MathUtils.lerp(position[2], targetPos[2], Math.min(1, cloudT * 1.4)),
+          THREE.MathUtils.lerp(currentPos[0], targetPos[0], Math.min(1, cloudT * 1.4)),
+          THREE.MathUtils.lerp(currentPos[1] + 0.15, targetPos[1] + 0.1, Math.min(1, cloudT * 1.4)),
+          THREE.MathUtils.lerp(currentPos[2], targetPos[2], Math.min(1, cloudT * 1.4)),
         ]
       : [0, -100, 0];
 
+  const dragonVisible = sneezeProgress === null || sneezeProgress < 0.65;
+  const poofAge =
+    sneezeProgress !== null && sneezeProgress >= 0.62 && sneezeProgress <= 0.78
+      ? (sneezeProgress - 0.62) / 0.16
+      : -1;
+
   return (
     <group>
-      <group position={position} rotation={[0, yawToTarget, 0]} scale={0.62}>
+      {dragonVisible && (
+        <group position={currentPos} rotation={[0, yawToTarget, 0]} scale={0.62}>
         <group ref={rootRef}>
           <group ref={bodyRef}>
             {/* Chubby green body */}
@@ -349,7 +376,25 @@ export function CartoonDragon({
             </group>
           </group>
         </group>
-      </group>
+        </group>
+      )}
+
+      {/* POOF smoke cloud when dragon disappears */}
+      {poofAge >= 0 && (
+        <group position={currentPos} scale={0.7 + poofAge * 1.3}>
+          {DROPLET_OFFSETS.map(([px, py, pz], idx) => (
+            <mesh key={idx} position={[px * 1.8, py * 1.6, pz * 1.8]}>
+              <sphereGeometry args={[0.35, 10, 8]} />
+              <meshStandardMaterial
+                color="#f8fafc"
+                transparent
+                opacity={Math.max(0, 1 - poofAge)}
+                depthWrite={false}
+              />
+            </mesh>
+          ))}
+        </group>
+      )}
 
       {/* Big sneeze cloud + droplets shooting at the player */}
       {cloudT >= 0 && (

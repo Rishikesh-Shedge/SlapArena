@@ -7,6 +7,7 @@ export type MusicMode = 'menu' | 'match';
 type WavKey =
   | 'boing'
   | 'boom'
+  | 'dragon-sneeze'
   | 'falling-whistle'
   | 'rocket-up'
   | 'slap'
@@ -16,6 +17,7 @@ type WavKey =
 const WAV_FILES: Record<WavKey, string> = {
   boing: '/sounds/boing.wav',
   boom: '/sounds/boom.wav',
+  'dragon-sneeze': '/sounds/dragon_sneeze.mp3',
   'falling-whistle': '/sounds/falling-whistle.wav',
   'rocket-up': '/sounds/rocket-up.wav',
   slap: '/sounds/slap.wav',
@@ -265,6 +267,17 @@ class SoundEngineImpl {
 
   playBodyLand() {
     this.playWav('boom', 0.75, 0.85);
+  }
+
+  playDragonSneeze() {
+    this.playWav('dragon-sneeze', 1.0, 1.0);
+  }
+
+  playFloorThud() {
+    this.playWav('boom', 0.95, 0.72);
+    window.setTimeout(() => {
+      this.playWav('boing', 0.45, 1.15);
+    }, 180);
   }
 
   playKnockoutBell() {

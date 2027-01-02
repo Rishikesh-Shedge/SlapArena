@@ -111,6 +111,9 @@ export function ArenaFightersController({
   const diveFiredRef = useRef(false);
   const impactFiredRef = useRef(false);
   const koBounceFiredRef = useRef(false);
+  const sneezeAudioFiredRef = useRef(false);
+  const sneezeThudFiredRef = useRef(false);
+  const sneezePoofFiredRef = useRef(false);
   const flashTimeoutRef = useRef<number | null>(null);
 
   const activeKey = isInMatch
@@ -126,6 +129,9 @@ export function ArenaFightersController({
     diveFiredRef.current = false;
     impactFiredRef.current = false;
     koBounceFiredRef.current = false;
+    sneezeAudioFiredRef.current = false;
+    sneezeThudFiredRef.current = false;
+    sneezePoofFiredRef.current = false;
     onPlatformShatter?.(0);
     onTimeFreeze?.(false);
     useCrowdStore.getState().setFrozen(false);
@@ -211,6 +217,22 @@ export function ArenaFightersController({
       if (move === 'spaceMeteor' && !diveFiredRef.current && progress >= 0.5) {
         diveFiredRef.current = true;
         soundEngine.playFallWhistle();
+      }
+
+      if (move === 'dragonSneeze') {
+        if (!sneezeAudioFiredRef.current && progress >= 0.135) {
+          sneezeAudioFiredRef.current = true;
+          soundEngine.playDragonSneeze();
+        }
+        if (!sneezeThudFiredRef.current && progress >= 0.47) {
+          sneezeThudFiredRef.current = true;
+          soundEngine.playFloorThud();
+          soundEngine.playCrowdLaugh();
+        }
+        if (!sneezePoofFiredRef.current && progress >= 0.62) {
+          sneezePoofFiredRef.current = true;
+          soundEngine.playBoing();
+        }
       }
 
       // Time Snap freeze window
@@ -317,6 +339,22 @@ export function ArenaFightersController({
       if (move === 'spaceMeteor' && !diveFiredRef.current && progress >= 0.5) {
         diveFiredRef.current = true;
         soundEngine.playFallWhistle();
+      }
+
+      if (move === 'dragonSneeze') {
+        if (!sneezeAudioFiredRef.current && progress >= 0.135) {
+          sneezeAudioFiredRef.current = true;
+          soundEngine.playDragonSneeze();
+        }
+        if (!sneezeThudFiredRef.current && progress >= 0.47) {
+          sneezeThudFiredRef.current = true;
+          soundEngine.playFloorThud();
+          soundEngine.playCrowdLaugh();
+        }
+        if (!sneezePoofFiredRef.current && progress >= 0.62) {
+          sneezePoofFiredRef.current = true;
+          soundEngine.playBoing();
+        }
       }
 
       if (move === 'timeSnap') {
@@ -496,27 +534,37 @@ export function ArenaFightersController({
       cloneTargetPos = [1.45 * dir, PLATFORM_TOP, 0];
     } else if (move === 'dragonSneeze') {
       showDragon = true;
-      // Target the player (red-cap AJ on the left at x=-1.45)
-      dragonPos = [-2.35, PLATFORM_TOP + 2.35, -0.55];
-      dragonTargetPos = [-1.45, PLATFORM_TOP + 1.0, 0];
+      // Fly from attacker side over to the opposite player
+      dragonPos = [-2.0 * dir, PLATFORM_TOP + 2.4, -0.45];
+      dragonTargetPos = [1.45 * dir, PLATFORM_TOP + 1.0, 0];
       dragonSneezeProgress = progress;
     }
 
     if (move === 'dragonSneeze') {
-      // Player (left, red cap) stays still during build-up, falls on cloud hit, then gets up.
-      // Other fighter (right) stays completely unchanged.
+      // Attacker stays idle; opposite player stays still during build-up, falls on cloud hit, then gets up.
       if (progress < impactAt) {
-        leftAnim = 'idle';
-        leftMood = progress > 0.18 ? 'scared' : 'cocky';
+        if (isLeftAttacker) {
+          rightAnim = 'idle';
+          rightMood = progress > 0.18 ? 'scared' : 'cocky';
+        } else {
+          leftAnim = 'idle';
+          leftMood = progress > 0.18 ? 'scared' : 'cocky';
+        }
       } else {
         const post = (progress - impactAt) / (1 - impactAt);
-        leftAnim = 'sneezeFall';
-        leftProg = post;
-        leftMood = post < 0.35 ? 'hit' : 'dizzy';
-        showImpact = post < 0.25;
-        impactProgress = Math.min(1, post / 0.25);
+        if (isLeftAttacker) {
+          rightAnim = 'sneezeFall';
+          rightProg = post;
+          rightMood = post < 0.35 ? 'hit' : 'dizzy';
+        } else {
+          leftAnim = 'sneezeFall';
+          leftProg = post;
+          leftMood = post < 0.35 ? 'hit' : 'dizzy';
+        }
+        showImpact = post < 0.22;
+        impactProgress = Math.min(1, post / 0.22);
         impactIntensity = 1.0;
-        impactPos = [-1.45, PLATFORM_TOP + 1.3, 0.2];
+        impactPos = [1.45 * dir, PLATFORM_TOP + 1.3, 0.2];
       }
       if (progress >= 0.3125 && progress <= 0.42) {
         shakeIntensity = 0.09;
