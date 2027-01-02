@@ -21,6 +21,7 @@ import { PLATFORM_TOP } from '../components/stadium/FightingPlatform';
 import { StadiumCamera } from '../components/stadium/StadiumCamera';
 import { AnimeSlapVFX } from '../components/vfx/AnimeSlapVFX';
 import { KoEffects } from '../components/vfx/KoEffects';
+import { ShadowClonesVFX } from '../components/vfx/ShadowClonesVFX';
 import { SlapVFX } from '../components/vfx/SlapVFX';
 import { SpaceBackdrop } from '../components/vfx/SpaceBackdrop';
 import { useCrowdStore } from '../store/useCrowdStore';
@@ -399,6 +400,8 @@ export function ArenaFightersController({
   let showTornado = false;
   let tornadoPos: [number, number, number] = [-1.45, PLATFORM_TOP, 0];
   let showClones = false;
+  let cloneAttackerId: FighterId = leftId;
+  let cloneAttackerPos: [number, number, number] = [-1.45, PLATFORM_TOP, 0];
   let cloneTargetPos: [number, number, number] = [1.45, PLATFORM_TOP, 0];
   let showSlingshot = false;
   let slingshotOrigin: [number, number, number] = [-2.2, PLATFORM_TOP + 0.9, 0];
@@ -484,8 +487,10 @@ export function ArenaFightersController({
     } else if (move === 'humanSlingshot' && progress < 0.5) {
       showSlingshot = true;
       slingshotOrigin = [-2.2 * dir, PLATFORM_TOP + 0.9, 0];
-    } else if (move === 'shadowClones' && progress > 0.15 && progress < 0.76) {
+    } else if (move === 'shadowClones') {
       showClones = true;
+      cloneAttackerId = isLeftAttacker ? leftId : rightId;
+      cloneAttackerPos = [-1.45 * dir, PLATFORM_TOP, 0];
       cloneTargetPos = [1.45 * dir, PLATFORM_TOP, 0];
     } else if (move === 'dragonSneeze' && progress > 0.15 && progress < 0.75) {
       showDragon = true;
@@ -574,11 +579,13 @@ export function ArenaFightersController({
       const reactAnim: MixamoAnimState =
         move === 'magicPortal'
           ? 'hitToing'
-          : reactionTier === 'light'
-            ? 'hitLight'
-            : reactionTier === 'medium'
-              ? 'hitMedium'
-              : 'hitHeavy';
+          : move === 'shadowClones'
+            ? 'hitHeavy'
+            : reactionTier === 'light'
+              ? 'hitLight'
+              : reactionTier === 'medium'
+                ? 'hitMedium'
+                : 'hitHeavy';
       const reactMood: CartoonMood =
         progress - impactAt < 0.15
           ? 'hit'
@@ -618,12 +625,18 @@ export function ArenaFightersController({
         showSolarSystem={showSolarSystem}
         showTornado={showTornado}
         tornadoPos={tornadoPos}
-        showClones={showClones}
-        cloneTargetPos={cloneTargetPos}
         showSlingshot={showSlingshot}
         slingshotOrigin={slingshotOrigin}
         showDragon={showDragon}
         dragonPos={dragonPos}
+      />
+
+      <ShadowClonesVFX
+        active={showClones}
+        attackerId={cloneAttackerId}
+        attackerPos={cloneAttackerPos}
+        defenderPos={cloneTargetPos}
+        progress={progress}
       />
 
       <FighterActor

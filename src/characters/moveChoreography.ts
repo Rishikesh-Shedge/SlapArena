@@ -153,12 +153,11 @@ export function applyMoveChoreography(
     }
 
     if (moveType === 'shadowClones') {
-      if (p < 0.42) {
-        group.position.y = Math.sin((p / 0.42) * Math.PI) * 2.1;
-        group.rotation.x = -(p / 0.42) * Math.PI * 2;
-      } else {
-        const k = (p - 0.42) / 0.58;
-        group.position.z = Math.sin(k * Math.PI) * 2.02;
+      // Attacker holds the Naruto hand-sign seal (0..0.24), lets the 4 clones swarm,
+      // and stays poised for the final poof knockdown.
+      if (p < 0.24) {
+        group.position.y = -0.08 * Math.sin((p / 0.24) * Math.PI);
+        group.rotation.x = 0.08 * Math.sin((p / 0.24) * Math.PI);
       }
       return;
     }

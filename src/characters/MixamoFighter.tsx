@@ -110,6 +110,7 @@ export function MixamoFighter({
   facingDir = 1,
 }: MixamoFighterProps) {
   const profile = FIGHTER_CATALOG[fighterId];
+  const rigRef = useRef<CharacterRigAPI | null>(null);
   const motionRef = useRef<THREE.Group>(null);
   const headAttachRef = useRef<THREE.Group>(null);
   const dizzyStarsRef = useRef<THREE.Group>(null);
@@ -133,6 +134,7 @@ export function MixamoFighter({
   }, [animState, facingDir]);
 
   const handleRigReady = useCallback((rig: CharacterRigAPI) => {
+    rigRef.current = rig;
     rig.scene.updateMatrixWorld(true);
 
     const headBone = rig.bone('Head');
@@ -178,6 +180,25 @@ export function MixamoFighter({
     }
     if (dizzyStarsRef.current && (mood === 'dizzy' || mood === 'ko')) {
       dizzyStarsRef.current.rotation.y = clock.getElapsedTime() * 4.2;
+    }
+    // Naruto Shadow Clone cross-finger jutsu hand sign during windup (0..0.24)
+    if (
+      rigRef.current &&
+      animState === 'attackMove' &&
+      moveType === 'shadowClones' &&
+      animProgress < 0.24
+    ) {
+      const r = rigRef.current;
+      const lArm = r.bone('LeftArm');
+      const lFore = r.bone('LeftForeArm');
+      const rArm = r.bone('RightArm');
+      const rFore = r.bone('RightForeArm');
+      if (lArm && lFore && rArm && rFore) {
+        lArm.rotation.set(-0.9, 0.45, 0.35);
+        lFore.rotation.set(-1.15, 0, -1.2);
+        rArm.rotation.set(-0.95, -0.45, -0.35);
+        rFore.rotation.set(-1.25, 0, 0.95);
+      }
     }
   });
 

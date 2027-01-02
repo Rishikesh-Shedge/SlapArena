@@ -7,8 +7,6 @@ interface SpaceBackdropProps {
   showSolarSystem?: boolean;
   showTornado?: boolean;
   tornadoPos?: [number, number, number];
-  showClones?: boolean;
-  cloneTargetPos?: [number, number, number];
   showSlingshot?: boolean;
   slingshotOrigin?: [number, number, number];
   showDragon?: boolean;
@@ -17,14 +15,12 @@ interface SpaceBackdropProps {
 
 /**
  * Solar System (Sun, orbiting Earth, Saturn with rings, stars) above the stadium roof,
- * plus move-specific props (Tornado Drill, 5 Shadow Clones, Human Slingshot ropes, Dragon Head).
+ * plus move-specific props (Tornado Drill, Human Slingshot ropes, Dragon Head).
  */
 export function SpaceBackdrop({
   showSolarSystem = false,
   showTornado = false,
   tornadoPos = [-1.45, 1.0, 0],
-  showClones = false,
-  cloneTargetPos = [1.45, 1.0, 0],
   showSlingshot = false,
   slingshotOrigin = [-2.2, 1.8, 0],
   showDragon = false,
@@ -135,32 +131,6 @@ export function SpaceBackdrop({
           ))}
         </group>
       )}
-
-      {/* 5 Shadow Clones lined up */}
-      {showClones &&
-        [0.45, 0.9, 1.35, 1.8].map((offset, idx) => {
-          const scale = idx === 3 ? 0.55 : 0.92;
-          return (
-            <group
-              key={idx}
-              position={[
-                cloneTargetPos[0] - offset * 0.85,
-                cloneTargetPos[1],
-                cloneTargetPos[2],
-              ]}
-              scale={scale}
-            >
-              <mesh position={[0, 0.9, 0]}>
-                <capsuleGeometry args={[0.28, 0.8, 6, 10]} />
-                <meshBasicMaterial color="#38bdf8" transparent opacity={0.45} />
-              </mesh>
-              <mesh position={[0, 1.75, 0]}>
-                <sphereGeometry args={[0.25, 12, 10]} />
-                <meshBasicMaterial color="#38bdf8" transparent opacity={0.45} />
-              </mesh>
-            </group>
-          );
-        })}
 
       {/* Huge Green Cartoon Dragon Head for Dragon Sneeze */}
       {showDragon && (
