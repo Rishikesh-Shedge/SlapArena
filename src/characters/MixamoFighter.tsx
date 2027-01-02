@@ -68,7 +68,7 @@ function selectClipForState(
       };
     case 'attackMove':
       if (moveType === 'dragonSneeze') {
-        return { clip: 'kick', loop: false, clamp: true, timeScale: 1.2 };
+        return { clip: 'idle', loop: true, clamp: false, timeScale: 1.0 };
       }
       if (moveType === 'smoothDancer') {
         return { clip: 'rally', loop: false, clamp: true, timeScale: 1.35 };

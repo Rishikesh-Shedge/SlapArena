@@ -162,9 +162,7 @@ export function applyMoveChoreography(
       return;
     }
 
-    // dragonSneeze
-    const k = Math.sin(p * Math.PI);
-    group.position.z = k * 2.02;
+    // dragonSneeze: attacker stays in place while the dragon flies over and sneezes
     return;
   }
 
