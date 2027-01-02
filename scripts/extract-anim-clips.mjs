@@ -75,8 +75,10 @@ for (const file of files) {
     // Skip scale tracks so clips never distort character proportions across rigs.
     if (targetPath === 'scale') continue;
 
-    const nodeName = gltf.nodes?.[ch.target.node]?.name;
-    if (!nodeName) continue;
+    const rawNodeName = gltf.nodes?.[ch.target.node]?.name;
+    if (!rawNodeName) continue;
+    // Match Three.js GLTFLoader node-name sanitization (strips ':', '.', etc.)
+    const nodeName = rawNodeName.replace(/[:.[\]/\\\s]/g, '');
 
     const sampler = anim.samplers[ch.sampler];
     const times = readAccessorAsFloatArray(gltf, bin, sampler.input);

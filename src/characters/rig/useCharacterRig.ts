@@ -176,13 +176,47 @@ export function useCharacterRig(
     mixerRef.current = mixer;
   }, [mixer]);
 
+  const bone = useCallback(
+    (name: string): THREE.Bone | undefined => {
+      if (bones[name]) return bones[name];
+      const target = normalizeBoneName(name);
+      if (!target) {
+        console.warn(`[useCharacterRig] bone("${name}") failed to resolve (empty name)`);
+        return undefined;
+      }
+
+      const exact = normalizedBones.find((entry) => entry.norm === target);
+      if (exact) return exact.bone;
+
+      const suffix = normalizedBones.find((entry) => entry.norm.endsWith(target));
+      if (suffix) return suffix.bone;
+
+      console.warn(`[useCharacterRig] bone("${name}") failed to resolve`);
+      return undefined;
+    },
+    [bones, normalizedBones],
+  );
+
   const preparedClips = useMemo(() => {
     const map: Record<string, THREE.AnimationClip> = {};
 
     const registerClip = (name: string, rawClip: THREE.AnimationClip, isExternal: boolean) => {
       const adapted = isExternal ? adaptMixamoClipForRig(rawClip, scene) : rawClip.clone();
-      // Strip .scale tracks so mismatched bone scales never distort character proportions.
-      adapted.tracks = adapted.tracks.filter((t) => !t.name.endsWith('.scale'));
+      // Strip .scale tracks and remap track node names to actual sanitized bone names in scene.
+      adapted.tracks = adapted.tracks
+        .filter((t) => !t.name.endsWith('.scale'))
+        .map((t) => {
+          const dotIdx = t.name.lastIndexOf('.');
+          if (dotIdx > 0) {
+            const rawNode = t.name.slice(0, dotIdx);
+            const prop = t.name.slice(dotIdx + 1);
+            const resolved = bone(rawNode);
+            if (resolved && resolved.name !== rawNode) {
+              t.name = `${resolved.name}.${prop}`;
+            }
+          }
+          return t;
+        });
       if (stripRootMotion) {
         const { clip: stripped, strippedCount } = stripRootMotionTracks(adapted);
         console.log(
@@ -208,7 +242,7 @@ export function useCharacterRig(
     }
 
     return map;
-  }, [extraClips, gltf.animations, scene, stripRootMotion]);
+  }, [bone, extraClips, gltf.animations, scene, stripRootMotion]);
 
   const actions = useMemo(() => {
     const actionMap: Record<string, THREE.AnimationAction> = {};
@@ -226,27 +260,6 @@ export function useCharacterRig(
   const currentRef = useRef<string | null>(null);
   const activeByLayerRef = useRef<Map<number, THREE.AnimationAction>>(new Map());
   const strippedVariantCacheRef = useRef<Map<string, THREE.AnimationAction>>(new Map());
-
-  const bone = useCallback(
-    (name: string): THREE.Bone | undefined => {
-      if (bones[name]) return bones[name];
-      const target = normalizeBoneName(name);
-      if (!target) {
-        console.warn(`[useCharacterRig] bone("${name}") failed to resolve (empty name)`);
-        return undefined;
-      }
-
-      const exact = normalizedBones.find((entry) => entry.norm === target);
-      if (exact) return exact.bone;
-
-      const suffix = normalizedBones.find((entry) => entry.norm.endsWith(target));
-      if (suffix) return suffix.bone;
-
-      console.warn(`[useCharacterRig] bone("${name}") failed to resolve`);
-      return undefined;
-    },
-    [bones, normalizedBones],
-  );
 
   const play = useCallback(
     (name: string, playOpts: PlayClipOptions = {}): THREE.AnimationAction | null => {
