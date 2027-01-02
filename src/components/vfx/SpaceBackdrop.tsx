@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { Group } from 'three';
+import { CartoonDragon } from './CartoonDragon';
 
 interface SpaceBackdropProps {
   showSolarSystem?: boolean;
@@ -29,7 +30,6 @@ export function SpaceBackdrop({
   const earthOrbitRef = useRef<Group>(null);
   const saturnOrbitRef = useRef<Group>(null);
   const tornadoRef = useRef<Group>(null);
-  const dragonRef = useRef<Group>(null);
 
   const starGeo = useMemo(() => {
     const count = 220;
@@ -56,9 +56,6 @@ export function SpaceBackdrop({
     if (saturnOrbitRef.current) saturnOrbitRef.current.rotation.y = -t * 0.45;
     if (tornadoRef.current && showTornado) {
       tornadoRef.current.rotation.y = t * 20;
-    }
-    if (dragonRef.current && showDragon) {
-      dragonRef.current.rotation.x = Math.sin(t * 10) * 0.15;
     }
   });
 
@@ -132,25 +129,8 @@ export function SpaceBackdrop({
         </group>
       )}
 
-      {/* Huge Green Cartoon Dragon Head for Dragon Sneeze */}
-      {showDragon && (
-        <group ref={dragonRef} position={dragonPos}>
-          <mesh scale={[1.3, 1.0, 1.0]}>
-            <sphereGeometry args={[1.15, 18, 14]} />
-            <meshStandardMaterial color="#22c55e" roughness={0.45} />
-          </mesh>
-          <mesh position={[0.95, -0.15, 0]} scale={[1.1, 0.75, 0.8]}>
-            <sphereGeometry args={[0.7, 14, 12]} />
-            <meshStandardMaterial color="#4ade80" roughness={0.45} />
-          </mesh>
-          {[-0.45, 0.45].map((ez, idx) => (
-            <mesh key={idx} position={[0.5, 0.45, ez]}>
-              <sphereGeometry args={[0.22, 10, 8]} />
-              <meshBasicMaterial color="#ffffff" />
-            </mesh>
-          ))}
-        </group>
-      )}
+      {/* Funny Low-Poly Cartoon Dragon for Dragon Sneeze */}
+      {showDragon && <CartoonDragon position={dragonPos} />}
     </group>
   );
 }
