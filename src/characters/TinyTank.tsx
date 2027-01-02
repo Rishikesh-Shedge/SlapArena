@@ -217,18 +217,9 @@ export function TinyTank({
           pelvis.rotation.y = (1 - k) * Math.PI;
           rightArm.rotation.x = -1.45;
         }
-      } else if (moveType === 'humanSlingshot') {
-        if (p < 0.45) {
-          const k = p / 0.45;
-          pelvis.position.z = -k * 1.4;
-          torso.rotation.x = -0.35 * k;
-        } else if (p < 0.72) {
-          const k = 1 - Math.pow(1 - (p - 0.45) / 0.27, 4);
-          pelvis.position.set(0, 0.72 + Math.sin(k * Math.PI) * 0.9, -1.4 + k * 3.34);
-          rightArm.rotation.x = -1.45;
-        } else {
-          const k = (p - 0.72) / 0.28;
-          pelvis.position.z = (1 - k) * 1.94;
+      } else if (moveType === 'missileStrike') {
+        if (p < 0.34) {
+          rightArm.rotation.x = -0.9;
         }
       } else if (moveType === 'smoothDancer') {
         if (p < 0.55) {

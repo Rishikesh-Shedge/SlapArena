@@ -78,8 +78,13 @@ function selectClipForState(
           ? { clip: 'jump', loop: false, clamp: true, timeScale: 1.2 }
           : { clip: 'slapHeavy', loop: false, clamp: true, timeScale: 1.4 };
       }
-      if (moveType === 'tornadoDrill' || moveType === 'humanSlingshot') {
+      if (moveType === 'tornadoDrill') {
         return { clip: 'slapHeavy', loop: false, clamp: true, timeScale: 1.25 };
+      }
+      if (moveType === 'missileStrike') {
+        return animProgress < 0.34
+          ? { clip: 'taunt', loop: false, clamp: true, timeScale: 0.9 }
+          : { clip: 'idle', loop: true, clamp: false, timeScale: 1.0 };
       }
       return { clip: 'slap', loop: false, clamp: true, timeScale: 1.25 };
     case 'hitLight':
@@ -207,6 +212,21 @@ export function MixamoFighter({
         lFore.rotation.set(-1.15, 0, -1.2);
         rArm.rotation.set(-0.95, -0.45, -0.35);
         rFore.rotation.set(-1.25, 0, 0.95);
+      }
+    }
+    // Hold CoD target-designator tablet pose during missileStrike lock-on (0..0.34)
+    if (
+      rigRef.current &&
+      animState === 'attackMove' &&
+      moveType === 'missileStrike' &&
+      animProgress < 0.34
+    ) {
+      const r = rigRef.current;
+      const rArm = r.bone('RightArm');
+      const rFore = r.bone('RightForeArm');
+      if (rArm && rFore) {
+        rArm.rotation.set(-0.85, -0.25, -0.2);
+        rFore.rotation.set(-0.95, 0, 0.45);
       }
     }
   });

@@ -56,7 +56,7 @@ export function MainMenu() {
     { id: 'magicPortal', label: '🌀 Magic Portal' },
     { id: 'shadowClones', label: '🥷 Shadow Clones' },
     { id: 'tornadoDrill', label: '🌪️ Tornado Drill' },
-    { id: 'humanSlingshot', label: '🏹 Slingshot' },
+    { id: 'missileStrike', label: '🚀 Missile Strike' },
     { id: 'smoothDancer', label: '🕺 Smooth Dancer' },
     { id: 'dragonSneeze', label: '🐉 Dragon Sneeze' },
     { id: 'knockout', label: '👻 KO + Ghost' },

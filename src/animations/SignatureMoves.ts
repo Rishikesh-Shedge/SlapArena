@@ -4,7 +4,7 @@ export type MoveType =
   | 'magicPortal'
   | 'shadowClones'
   | 'tornadoDrill'
-  | 'humanSlingshot'
+  | 'missileStrike'
   | 'smoothDancer'
   | 'dragonSneeze';
 
@@ -46,11 +46,11 @@ export const SIGNATURE_MOVES: Record<MoveType, SignatureMoveDef> = {
     durationSec: 5.2,
     impactProgress: 0.72,
   },
-  humanSlingshot: {
-    id: 'humanSlingshot',
-    label: 'Human Slingshot',
-    durationSec: 5.2,
-    impactProgress: 0.68,
+  missileStrike: {
+    id: 'missileStrike',
+    label: 'Missile Strike',
+    durationSec: 5.6,
+    impactProgress: 0.56,
   },
   smoothDancer: {
     id: 'smoothDancer',

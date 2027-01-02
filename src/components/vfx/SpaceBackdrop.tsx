@@ -8,8 +8,6 @@ interface SpaceBackdropProps {
   showSolarSystem?: boolean;
   showTornado?: boolean;
   tornadoPos?: [number, number, number];
-  showSlingshot?: boolean;
-  slingshotOrigin?: [number, number, number];
   showDragon?: boolean;
   dragonPos?: [number, number, number];
   dragonTargetPos?: [number, number, number];
@@ -18,14 +16,12 @@ interface SpaceBackdropProps {
 
 /**
  * Solar System (Sun, orbiting Earth, Saturn with rings, stars) above the stadium roof,
- * plus move-specific props (Tornado Drill, Human Slingshot ropes, Cartoon Dragon).
+ * plus move-specific props (Tornado Drill, Cartoon Dragon).
  */
 export function SpaceBackdrop({
   showSolarSystem = false,
   showTornado = false,
   tornadoPos = [-1.45, 1.0, 0],
-  showSlingshot = false,
-  slingshotOrigin = [-2.2, 1.8, 0],
   showDragon = false,
   dragonPos = [-2.35, 3.35, -0.55],
   dragonTargetPos = [-1.45, 2.0, 0],
@@ -118,18 +114,6 @@ export function SpaceBackdrop({
             <coneGeometry args={[1.35, 2.6, 16, 1, true]} />
             <meshBasicMaterial color="#38bdf8" transparent opacity={0.42} wireframe />
           </mesh>
-        </group>
-      )}
-
-      {/* Human Slingshot Elastic Ropes */}
-      {showSlingshot && (
-        <group position={slingshotOrigin}>
-          {[-0.9, 0.9].map((zOff, idx) => (
-            <mesh key={idx} position={[0, 0, zOff]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.045, 0.045, 2.8, 8]} />
-              <meshBasicMaterial color="#ec4899" />
-            </mesh>
-          ))}
         </group>
       )}
 

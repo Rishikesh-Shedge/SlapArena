@@ -280,6 +280,40 @@ class SoundEngineImpl {
     }, 180);
   }
 
+  playTargetLock() {
+    const ctx = this.ensureContext();
+    const vol = this.getGain('sfx');
+    if (!ctx || vol <= 0.01) return;
+
+    const now = ctx.currentTime;
+    [0, 0.28, 0.56, 0.84].forEach((offset, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(idx === 3 ? 1760 : 1320, now + offset);
+      gain.gain.setValueAtTime(0.16 * vol, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + (idx === 3 ? 0.28 : 0.12));
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + (idx === 3 ? 0.3 : 0.14));
+    });
+  }
+
+  playMissileIncoming() {
+    this.playWav('rocket-up', 0.95, 0.82);
+    this.playWav('falling-whistle', 0.85, 0.88);
+  }
+
+  playMissileBoom() {
+    this.playWav('boom', 1.0, 0.82);
+    window.setTimeout(() => {
+      this.playWav('boom', 0.95, 0.68);
+    }, 280);
+    window.setTimeout(() => {
+      this.playWav('boom', 0.85, 0.95);
+    }, 520);
+  }
+
   playKnockoutBell() {
     this.playWav('boom', 1.0);
   }

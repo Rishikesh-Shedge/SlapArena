@@ -121,18 +121,10 @@ export function applyMoveChoreography(
       return;
     }
 
-    if (moveType === 'humanSlingshot') {
-      if (p < 0.45) {
-        const k = p / 0.45;
-        group.position.z = -k * 1.4;
-        group.rotation.x = -0.35 * k;
-      } else if (p < 0.72) {
-        const k = 1 - Math.pow(1 - (p - 0.45) / 0.27, 4);
-        group.position.set(0, Math.sin(k * Math.PI) * 0.9, -1.4 + k * 3.42);
-        group.rotation.x = 0.25 * Math.sin(k * Math.PI);
-      } else {
-        const k = (p - 0.72) / 0.28;
-        group.position.z = (1 - k) * 2.02;
+    if (moveType === 'missileStrike') {
+      // Attacker holds tactical tablet in place while orbital missiles strike opponent
+      if (p < 0.34) {
+        group.rotation.x = 0.06 * Math.sin((p / 0.34) * Math.PI);
       }
       return;
     }

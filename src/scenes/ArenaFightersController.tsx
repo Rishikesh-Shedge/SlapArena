@@ -21,6 +21,7 @@ import { PLATFORM_TOP } from '../components/stadium/FightingPlatform';
 import { StadiumCamera } from '../components/stadium/StadiumCamera';
 import { AnimeSlapVFX } from '../components/vfx/AnimeSlapVFX';
 import { KoEffects } from '../components/vfx/KoEffects';
+import { MissileStrikeVFX } from '../components/vfx/MissileStrikeVFX';
 import { ShadowClonesVFX } from '../components/vfx/ShadowClonesVFX';
 import { SlapVFX } from '../components/vfx/SlapVFX';
 import { SpaceBackdrop } from '../components/vfx/SpaceBackdrop';
@@ -114,6 +115,8 @@ export function ArenaFightersController({
   const sneezeAudioFiredRef = useRef(false);
   const sneezeThudFiredRef = useRef(false);
   const sneezePoofFiredRef = useRef(false);
+  const missileIncomingFiredRef = useRef(false);
+  const missileBoomFiredRef = useRef(false);
   const flashTimeoutRef = useRef<number | null>(null);
 
   const activeKey = isInMatch
@@ -132,6 +135,8 @@ export function ArenaFightersController({
     sneezeAudioFiredRef.current = false;
     sneezeThudFiredRef.current = false;
     sneezePoofFiredRef.current = false;
+    missileIncomingFiredRef.current = false;
+    missileBoomFiredRef.current = false;
     onPlatformShatter?.(0);
     onTimeFreeze?.(false);
     useCrowdStore.getState().setFrozen(false);
@@ -205,8 +210,8 @@ export function ArenaFightersController({
           soundEngine.playRasenganCharge();
         } else if (move === 'magicPortal') {
           soundEngine.playPortalOpen();
-        } else if (move === 'humanSlingshot') {
-          soundEngine.playBoing();
+        } else if (move === 'missileStrike') {
+          soundEngine.playTargetLock();
         } else if (move === 'shadowClones') {
           soundEngine.playRasenganCharge();
         } else {
@@ -217,6 +222,19 @@ export function ArenaFightersController({
       if (move === 'spaceMeteor' && !diveFiredRef.current && progress >= 0.5) {
         diveFiredRef.current = true;
         soundEngine.playFallWhistle();
+      }
+
+      if (move === 'missileStrike') {
+        if (!missileIncomingFiredRef.current && progress >= 0.28) {
+          missileIncomingFiredRef.current = true;
+          soundEngine.playMissileIncoming();
+        }
+        if (!missileBoomFiredRef.current && progress >= 0.56) {
+          missileBoomFiredRef.current = true;
+          soundEngine.playMissileBoom();
+          onScreenFlash?.(true);
+          flashTimeoutRef.current = window.setTimeout(() => onScreenFlash?.(false), 140);
+        }
       }
 
       if (move === 'dragonSneeze') {
@@ -327,8 +345,8 @@ export function ArenaFightersController({
           soundEngine.playRasenganCharge();
         } else if (move === 'magicPortal') {
           soundEngine.playPortalOpen();
-        } else if (move === 'humanSlingshot') {
-          soundEngine.playBoing();
+        } else if (move === 'missileStrike') {
+          soundEngine.playTargetLock();
         } else if (isKO) {
           soundEngine.playFallWhistle();
         } else {
@@ -339,6 +357,19 @@ export function ArenaFightersController({
       if (move === 'spaceMeteor' && !diveFiredRef.current && progress >= 0.5) {
         diveFiredRef.current = true;
         soundEngine.playFallWhistle();
+      }
+
+      if (move === 'missileStrike') {
+        if (!missileIncomingFiredRef.current && progress >= 0.28) {
+          missileIncomingFiredRef.current = true;
+          soundEngine.playMissileIncoming();
+        }
+        if (!missileBoomFiredRef.current && progress >= 0.56) {
+          missileBoomFiredRef.current = true;
+          soundEngine.playMissileBoom();
+          onScreenFlash?.(true);
+          flashTimeoutRef.current = window.setTimeout(() => onScreenFlash?.(false), 140);
+        }
       }
 
       if (move === 'dragonSneeze') {
@@ -441,8 +472,9 @@ export function ArenaFightersController({
   let cloneAttackerId: FighterId = leftId;
   let cloneAttackerPos: [number, number, number] = [-1.45, PLATFORM_TOP, 0];
   let cloneTargetPos: [number, number, number] = [1.45, PLATFORM_TOP, 0];
-  let showSlingshot = false;
-  let slingshotOrigin: [number, number, number] = [-2.2, PLATFORM_TOP + 0.9, 0];
+  let showMissileStrike = false;
+  let missileAttackerPos: [number, number, number] = [-1.45, PLATFORM_TOP, 0];
+  let missileTargetPos: [number, number, number] = [1.45, PLATFORM_TOP, 0];
   let showDragon = false;
   let dragonPos: [number, number, number] = [-2.35, PLATFORM_TOP + 2.35, -0.55];
   let dragonTargetPos: [number, number, number] = [-1.45, PLATFORM_TOP + 1.0, 0];
@@ -524,9 +556,16 @@ export function ArenaFightersController({
     } else if (move === 'tornadoDrill' && progress < 0.65) {
       showTornado = true;
       tornadoPos = [progress < 0.35 ? -1.45 * dir : 2.1 * dir, PLATFORM_TOP, 0];
-    } else if (move === 'humanSlingshot' && progress < 0.5) {
-      showSlingshot = true;
-      slingshotOrigin = [-2.2 * dir, PLATFORM_TOP + 0.9, 0];
+    } else if (move === 'missileStrike') {
+      showMissileStrike = true;
+      missileAttackerPos = [-1.45 * dir, PLATFORM_TOP, 0];
+      missileTargetPos = [1.45 * dir, PLATFORM_TOP, 0];
+      if (progress >= 0.56 && progress < 0.8) {
+        shakeIntensity = 0.24;
+      }
+      if (progress >= 0.28 && progress < 0.62) {
+        zoomAmount = 0.35;
+      }
     } else if (move === 'shadowClones') {
       showClones = true;
       cloneAttackerId = isLeftAttacker ? leftId : rightId;
@@ -697,12 +736,17 @@ export function ArenaFightersController({
         showSolarSystem={showSolarSystem}
         showTornado={showTornado}
         tornadoPos={tornadoPos}
-        showSlingshot={showSlingshot}
-        slingshotOrigin={slingshotOrigin}
         showDragon={showDragon}
         dragonPos={dragonPos}
         dragonTargetPos={dragonTargetPos}
         dragonSneezeProgress={dragonSneezeProgress}
+      />
+
+      <MissileStrikeVFX
+        active={showMissileStrike}
+        attackerPos={missileAttackerPos}
+        targetPos={missileTargetPos}
+        progress={progress}
       />
 
       <ShadowClonesVFX
