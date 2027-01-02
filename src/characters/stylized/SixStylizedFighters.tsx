@@ -1,8 +1,10 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { MoveType } from '../../animations/SignatureMoves';
 import type { CartoonMood } from '../CartoonFace';
 import type { MixamoAnimState } from '../MixamoFighter';
+import { applyMoveChoreography } from '../moveChoreography';
 import {
   BevelBox,
   CylBetween,
@@ -29,6 +31,8 @@ interface StylizedFighterProps {
   mood?: CartoonMood;
   animState?: MixamoAnimState;
   animProgress?: number;
+  moveType?: MoveType;
+  powerScale?: number;
 }
 
 const SCALE_TO_ARENA = 0.42;
@@ -306,7 +310,10 @@ export function SixStylizedFighter({
   mood = 'cocky',
   animState = 'idle',
   animProgress = 0,
+  moveType = 'spaceMeteor',
+  powerScale = 1,
 }: StylizedFighterProps) {
+  const motionRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
   const starsRef = useRef<THREE.Group>(null);
 
@@ -315,37 +322,23 @@ export function SixStylizedFighter({
     if (!g) return;
     const t = clock.getElapsedTime();
 
+    if (motionRef.current) {
+      applyMoveChoreography(
+        motionRef.current,
+        animState,
+        animProgress,
+        moveType,
+        powerScale,
+        t,
+        1,
+      );
+    }
+
     g.position.set(0, 0, 0);
     g.rotation.set(0, 0, 0);
-    g.scale.setScalar(1);
-
     if (animState === 'idle') {
       g.position.y = Math.abs(Math.sin(t * 2.4)) * 0.08;
       g.rotation.z = Math.sin(t * 1.8) * 0.03;
-    } else if (animState === 'attackMove') {
-      const k = Math.sin(animProgress * Math.PI);
-      g.position.z = k * 3.2;
-      g.position.y = Math.sin(animProgress * Math.PI) * 0.9;
-      g.rotation.y = Math.sin(animProgress * Math.PI * 2) * 0.45;
-    } else if (animState === 'hitLight' || animState === 'hitMedium') {
-      const k = Math.sin(animProgress * Math.PI);
-      g.position.z = -k * 0.8;
-      g.rotation.x = -k * 0.3;
-    } else if (animState === 'hitHeavy' || animState === 'hitToing') {
-      const k = Math.sin(animProgress * Math.PI);
-      g.position.set(0, k * 1.4, -k * 1.6);
-      g.rotation.x = -k * 1.2;
-      g.rotation.y = animProgress * Math.PI * 2;
-    } else if (animState === 'hitPancake') {
-      const flat = Math.sin(animProgress * Math.PI);
-      g.scale.set(1 + flat * 0.45, Math.max(0.2, 1 - flat * 0.8), 1 + flat * 0.45);
-    } else if (animState === 'koFall' || animState === 'koDown') {
-      const k = animState === 'koDown' ? 1 : Math.min(1, animProgress * 1.3);
-      g.position.set(0, 0.35 * k, -1.2 * k);
-      g.rotation.x = -k * (Math.PI / 2);
-    } else if (animState === 'victory') {
-      g.position.y = Math.abs(Math.sin(t * 5.2)) * 0.35;
-      g.rotation.y = Math.sin(t * 3.0) * 0.25;
     }
 
     if (starsRef.current && (mood === 'dizzy' || mood === 'ko')) {
@@ -371,22 +364,26 @@ export function SixStylizedFighter({
   })();
 
   return (
-    <group position={position} rotation={rotation} scale={SCALE_TO_ARENA}>
-      <group ref={bodyRef}>
-        {body}
-        {(mood === 'dizzy' || mood === 'ko') && (
-          <group ref={starsRef} position={b2t(0, 0, 4.75)}>
-            {[0, 1, 2].map((idx) => {
-              const a = (idx / 3) * Math.PI * 2;
-              return (
-                <mesh key={idx} position={[Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45]}>
-                  <octahedronGeometry args={[0.09, 0]} />
-                  <meshStandardMaterial color="#facc15" emissive="#facc15" emissiveIntensity={0.6} />
-                </mesh>
-              );
-            })}
+    <group position={position} rotation={rotation}>
+      <group ref={motionRef}>
+        <group scale={SCALE_TO_ARENA}>
+          <group ref={bodyRef}>
+            {body}
+            {(mood === 'dizzy' || mood === 'ko') && (
+              <group ref={starsRef} position={b2t(0, 0, 4.75)}>
+                {[0, 1, 2].map((idx) => {
+                  const a = (idx / 3) * Math.PI * 2;
+                  return (
+                    <mesh key={idx} position={[Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45]}>
+                      <octahedronGeometry args={[0.09, 0]} />
+                      <meshStandardMaterial color="#facc15" emissive="#facc15" emissiveIntensity={0.6} />
+                    </mesh>
+                  );
+                })}
+              </group>
+            )}
           </group>
-        )}
+        </group>
       </group>
     </group>
   );

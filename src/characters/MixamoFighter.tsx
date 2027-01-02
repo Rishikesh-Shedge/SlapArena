@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { MoveType } from '../animations/SignatureMoves';
 import type { CartoonMood } from './CartoonFace';
 import { FIGHTER_CATALOG, type MixamoFighterId } from './fighterCatalog';
+import { applyMoveChoreography } from './moveChoreography';
 import { CharacterRig } from './rig/CharacterRig';
 import { useAnimClipSet } from './rig/loadAnimClips';
 import type { CharacterRigAPI } from './rig/useCharacterRig';
@@ -103,10 +104,13 @@ export function MixamoFighter({
   rotation = [0, 0, 0],
   mood = 'cocky',
   animState = 'idle',
+  animProgress = 0,
   moveType = 'spaceMeteor',
+  powerScale = 1,
   facingDir = 1,
 }: MixamoFighterProps) {
   const profile = FIGHTER_CATALOG[fighterId];
+  const motionRef = useRef<THREE.Group>(null);
   const headAttachRef = useRef<THREE.Group>(null);
   const dizzyStarsRef = useRef<THREE.Group>(null);
   const [yOffset, setYOffset] = useState(0);
@@ -161,6 +165,17 @@ export function MixamoFighter({
   );
 
   useFrame(({ clock }) => {
+    if (motionRef.current) {
+      applyMoveChoreography(
+        motionRef.current,
+        animState,
+        animProgress,
+        moveType,
+        powerScale,
+        clock.getElapsedTime(),
+        1,
+      );
+    }
     if (dizzyStarsRef.current && (mood === 'dizzy' || mood === 'ko')) {
       dizzyStarsRef.current.rotation.y = clock.getElapsedTime() * 4.2;
     }
@@ -168,37 +183,39 @@ export function MixamoFighter({
 
   return (
     <group position={position} rotation={rotation}>
-      <group position={[0, yOffset, 0]}>
-        <CharacterRig
-          model={profile.modelUrl ?? '/models/anim/Aj.glb'}
-          clip={extraClips[clipConfig.clip] ? clipConfig.clip : undefined}
-          playOptions={playOptions}
-          stripRootMotion
-          extraClips={extraClips}
-          onReady={handleRigReady}
-        />
+      <group ref={motionRef}>
+        <group position={[0, yOffset, 0]}>
+          <CharacterRig
+            model={profile.modelUrl ?? '/models/anim/Aj.glb'}
+            clip={extraClips[clipConfig.clip] ? clipConfig.clip : undefined}
+            playOptions={playOptions}
+            stripRootMotion
+            extraClips={extraClips}
+            onReady={handleRigReady}
+          />
 
-        <group ref={headAttachRef}>
-          {(mood === 'dizzy' || mood === 'ko') && (
-            <group ref={dizzyStarsRef} position={[0, 0.34, 0]}>
-              {[0, 1, 2].map((idx) => {
-                const a = (idx / 3) * Math.PI * 2;
-                return (
-                  <mesh
-                    key={idx}
-                    position={[Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16]}
-                  >
-                    <octahedronGeometry args={[0.025, 0]} />
-                    <meshStandardMaterial
-                      color="#facc15"
-                      emissive="#facc15"
-                      emissiveIntensity={0.6}
-                    />
-                  </mesh>
-                );
-              })}
-            </group>
-          )}
+          <group ref={headAttachRef}>
+            {(mood === 'dizzy' || mood === 'ko') && (
+              <group ref={dizzyStarsRef} position={[0, 0.34, 0]}>
+                {[0, 1, 2].map((idx) => {
+                  const a = (idx / 3) * Math.PI * 2;
+                  return (
+                    <mesh
+                      key={idx}
+                      position={[Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16]}
+                    >
+                      <octahedronGeometry args={[0.025, 0]} />
+                      <meshStandardMaterial
+                        color="#facc15"
+                        emissive="#facc15"
+                        emissiveIntensity={0.6}
+                      />
+                    </mesh>
+                  );
+                })}
+              </group>
+            )}
+          </group>
         </group>
       </group>
     </group>

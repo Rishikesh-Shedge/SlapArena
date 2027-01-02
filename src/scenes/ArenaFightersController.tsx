@@ -63,6 +63,8 @@ function FighterActor({
         mood={mood}
         animState={animState}
         animProgress={animProgress}
+        moveType={moveType}
+        powerScale={powerScale}
       />
     );
   }
