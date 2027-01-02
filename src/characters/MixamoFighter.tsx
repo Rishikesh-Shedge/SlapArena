@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { MoveType } from '../animations/SignatureMoves';
 import type { CartoonMood } from './CartoonFace';
-import { FIGHTER_CATALOG, type FighterId } from './fighterCatalog';
+import { FIGHTER_CATALOG, type MixamoFighterId } from './fighterCatalog';
 import { CharacterRig } from './rig/CharacterRig';
 import { useAnimClipSet } from './rig/loadAnimClips';
 import type { CharacterRigAPI } from './rig/useCharacterRig';
@@ -21,7 +21,7 @@ export type MixamoAnimState =
   | 'victory';
 
 interface MixamoFighterProps {
-  fighterId: FighterId;
+  fighterId: MixamoFighterId;
   position?: [number, number, number];
   rotation?: [number, number, number];
   mood?: CartoonMood;
@@ -141,7 +141,7 @@ export function MixamoFighter({
     <group position={position} rotation={rotation}>
       <group position={[0, yOffset, 0]}>
         <CharacterRig
-          model={profile.modelUrl}
+          model={profile.modelUrl ?? '/models/anim/Aj.glb'}
           clip={extraClips[clipConfig.clip] ? clipConfig.clip : undefined}
           playOptions={playOptions}
           stripRootMotion

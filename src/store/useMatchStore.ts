@@ -74,6 +74,12 @@ interface MatchStoreState {
 }
 
 const FIGHTER_NAMES: Record<FighterId, string> = {
+  professor: FIGHTER_CATALOG.professor.name,
+  melon: FIGHTER_CATALOG.melon.name,
+  tank: FIGHTER_CATALOG.tank.name,
+  lefty: FIGHTER_CATALOG.lefty.name,
+  granny: FIGHTER_CATALOG.granny.name,
+  ninja: FIGHTER_CATALOG.ninja.name,
   aj: FIGHTER_CATALOG.aj.name,
   ch03: FIGHTER_CATALOG.ch03.name,
   ch43: FIGHTER_CATALOG.ch43.name,

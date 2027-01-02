@@ -1,0 +1,25 @@
+# Source FBX files (never served in production)
+public/models/mixamo/
+
+# Raw 35MB Mixamo animation GLBs (replaced at runtime by public/models/anim/clips/*.anim.json)
+public/models/anim/Dodging Back.glb
+public/models/anim/Getting Up.glb
+public/models/anim/Insult.glb
+public/models/anim/Loser.glb
+public/models/anim/Mma Kick.glb
+public/models/anim/Punching.glb
+public/models/anim/Rallying.glb
+public/models/anim/Running.glb
+public/models/anim/Shoulder Hit And Fall.glb
+public/models/anim/Stable Sword Outward Slash.glb
+public/models/anim/Start Walking.glb
+public/models/anim/Stumble Backwards.glb
+public/models/anim/Stunned.glb
+public/models/anim/Threatening.glb
+public/models/anim/Victory.glb
+
+# Local inspection reports & scripts
+anim-report.json
+rig-report.json
+node_modules/
+dist/

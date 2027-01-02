@@ -1,11 +1,21 @@
 import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { FIGHTER_LIST, type FighterId } from '../characters/fighterCatalog';
+import {
+  FIGHTER_CATALOG,
+  FIGHTER_LIST,
+  type FighterId,
+  type MixamoFighterId,
+} from '../characters/fighterCatalog';
 import { MixamoFighter } from '../characters/MixamoFighter';
+import {
+  SixStylizedFighter,
+  type StylizedCharacterId,
+} from '../characters/stylized/SixStylizedFighters';
 import { useGameStore } from '../store/useGameStore';
 import { GameButton } from './GameButton';
 
 function FighterPreviewCanvas({ fighterId }: { fighterId: FighterId }) {
+  const isStylized = FIGHTER_CATALOG[fighterId].kind === 'stylized';
   return (
     <div
       style={{
@@ -17,15 +27,23 @@ function FighterPreviewCanvas({ fighterId }: { fighterId: FighterId }) {
         border: '1px solid rgba(56, 189, 248, 0.25)',
       }}
     >
-      <Canvas dpr={[1, 1.25]} camera={{ position: [0, 1.2, 3.0], fov: 40 }}>
+      <Canvas dpr={[1, 1.25]} camera={{ position: [0, 1.1, 3.1], fov: 40 }}>
         <ambientLight intensity={1.0} />
         <directionalLight position={[2, 4, 4]} intensity={1.5} />
         <Suspense fallback={null}>
-          <MixamoFighter
-            fighterId={fighterId}
-            position={[0, -0.1, 0]}
-            rotation={[0, 0.25, 0]}
-          />
+          {isStylized ? (
+            <SixStylizedFighter
+              id={fighterId as StylizedCharacterId}
+              position={[0, -0.1, 0]}
+              rotation={[0, 0.25, 0]}
+            />
+          ) : (
+            <MixamoFighter
+              fighterId={fighterId as MixamoFighterId}
+              position={[0, -0.1, 0]}
+              rotation={[0, 0.25, 0]}
+            />
+          )}
         </Suspense>
       </Canvas>
     </div>
@@ -46,7 +64,7 @@ export function CharacterSelection() {
           Select Your Fighter
         </h2>
         <p className="sa-card-sub">
-          Choose from your 4 Mixamo human fighters.
+          Choose from all 6 stylized cartoon fighters and 4 Mixamo human fighters.
         </p>
       </div>
 

@@ -7,8 +7,16 @@ import {
 import { announcer } from '../audio/Announcer';
 import { soundEngine } from '../audio/SoundEngine';
 import type { CartoonMood } from '../characters/CartoonFace';
-import { FIGHTER_CATALOG, type FighterId } from '../characters/fighterCatalog';
+import {
+  FIGHTER_CATALOG,
+  type FighterId,
+  type MixamoFighterId,
+} from '../characters/fighterCatalog';
 import { MixamoFighter, type MixamoAnimState } from '../characters/MixamoFighter';
+import {
+  SixStylizedFighter,
+  type StylizedCharacterId,
+} from '../characters/stylized/SixStylizedFighters';
 import { PLATFORM_TOP } from '../components/stadium/FightingPlatform';
 import { StadiumCamera } from '../components/stadium/StadiumCamera';
 import { AnimeSlapVFX } from '../components/vfx/AnimeSlapVFX';
@@ -46,9 +54,21 @@ function FighterActor({
   powerScale: number;
   facingDir: 1 | -1;
 }) {
+  if (FIGHTER_CATALOG[id].kind === 'stylized') {
+    return (
+      <SixStylizedFighter
+        id={id as StylizedCharacterId}
+        position={position}
+        rotation={rotation}
+        mood={mood}
+        animState={animState}
+        animProgress={animProgress}
+      />
+    );
+  }
   return (
     <MixamoFighter
-      fighterId={id}
+      fighterId={id as MixamoFighterId}
       position={position}
       rotation={rotation}
       mood={mood}
