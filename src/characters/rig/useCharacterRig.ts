@@ -35,6 +35,34 @@ function normalizeBoneName(name: string): string {
 
 const ROOT_MOTION_TRACK_RE = /^(?:mixamorig:?Hips|Hips|Armature|RootNode|Character)\.position$/i;
 
+function alignClipInitialYaw(clip: THREE.AnimationClip): void {
+  const hipsQuatTrack = clip.tracks.find(
+    (t) =>
+      /^(?:mixamorig:?Hips|Hips)\.quaternion$/i.test(t.name) &&
+      t.values.length >= 4,
+  );
+  if (!hipsQuatTrack) return;
+
+  const vals = hipsQuatTrack.values;
+  const q0 = new THREE.Quaternion(vals[0], vals[1], vals[2], vals[3]);
+  const euler0 = new THREE.Euler().setFromQuaternion(q0, 'YXZ');
+  if (Math.abs(euler0.y) < 0.05) return;
+
+  const invYaw = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 1, 0),
+    -euler0.y,
+  );
+  const tmp = new THREE.Quaternion();
+  for (let i = 0; i < vals.length; i += 4) {
+    tmp.set(vals[i], vals[i + 1], vals[i + 2], vals[i + 3]);
+    tmp.premultiply(invYaw);
+    vals[i] = tmp.x;
+    vals[i + 1] = tmp.y;
+    vals[i + 2] = tmp.z;
+    vals[i + 3] = tmp.w;
+  }
+}
+
 export function stripRootMotionTracks(clip: THREE.AnimationClip): {
   clip: THREE.AnimationClip;
   strippedCount: number;
@@ -219,6 +247,7 @@ export function useCharacterRig(
         });
       if (stripRootMotion) {
         const { clip: stripped, strippedCount } = stripRootMotionTracks(adapted);
+        alignClipInitialYaw(stripped);
         console.log(
           `[useCharacterRig] clip "${name}": stripped ${strippedCount} root-motion position track(s)`,
         );

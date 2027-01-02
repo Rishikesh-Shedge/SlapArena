@@ -123,8 +123,8 @@ export function MixamoFighter({
     if (animState !== 'idle') return;
     const variants: Array<'idle' | 'taunt' | 'laugh' | 'rally'> =
       facingDir === 1
-        ? ['idle', 'taunt', 'idle', 'rally']
-        : ['idle', 'laugh', 'idle', 'taunt'];
+        ? ['idle', 'taunt', 'idle']
+        : ['idle', 'laugh', 'idle'];
     let idx = 0;
     const timer = window.setInterval(() => {
       idx = (idx + 1) % variants.length;
