@@ -254,25 +254,25 @@ export function applyMoveChoreography(
   }
 
   if (animState === 'sneezeFall') {
-    // Player reaction to Dragon Sneeze (animProgress is 0..1 across post-impact 3.0s):
-    // 0.00..0.33 (1.0s): fly back slightly (max 0.75m, stays on platform), land on back, bounce once
+    // Player stays at exact [x, z] location (no horizontal movement):
+    // 0.00..0.33 (1.0s): fall onto back in-place and bounce once
     // 0.33..0.60 (0.8s): lie still on back
-    // 0.60..1.00 (1.2s): get back up and return to spot
+    // 0.60..1.00 (1.2s): get back up in-place
     if (p < 0.2) {
       const k = p / 0.2;
-      group.position.set(0, Math.sin(k * Math.PI) * 0.45, -k * 0.75);
+      group.position.set(0, Math.sin(k * Math.PI) * 0.22, 0);
       group.rotation.x = -k * (Math.PI / 2);
     } else if (p < 0.33) {
       const k = (p - 0.2) / 0.13;
-      const bounce = Math.sin(k * Math.PI) * 0.26;
-      group.position.set(0, 0.16 + bounce, -0.75);
+      const bounce = Math.sin(k * Math.PI) * 0.24;
+      group.position.set(0, 0.16 + bounce, 0);
       group.rotation.x = -Math.PI / 2;
     } else if (p < 0.6) {
-      group.position.set(0, 0.16, -0.75);
+      group.position.set(0, 0.16, 0);
       group.rotation.x = -Math.PI / 2;
     } else {
       const k = (p - 0.6) / 0.4;
-      group.position.set(0, 0.16 * (1 - k), -(1 - k) * 0.75);
+      group.position.set(0, 0.16 * (1 - k), 0);
       group.rotation.x = -(1 - k) * (Math.PI / 2);
     }
     return;
